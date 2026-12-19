@@ -1,0 +1,129 @@
+> [!CAUTION]
+>  ⚠️ **Experimental project statement**: This project is still in the experimental research stage, with limited operational stability. The probability of kernel panic is significantly higher than the two vulnerabilities CVE-2026-98260 and CVE-2026-99491. It is recommended to prioritize the above items for daily use. Welcome to submit PR and various optimization suggestions.
+>  ⚠️ **AI Statement**: This project is essentially entirely written by AI and there may be any potential issues that may arise
+
+# o3-143204-pe — CVE-2026-143204 privilege escalation (Zig 0.17.1)
+
+Single-process, no-libc, static aarch64 port of the `XRING-CVE-2026-143204`
+chain targeting `6.18.21-android17-5-gc3cd730ba182-abogki587179908-4k`
+(Xiaomi Pad 9 ProMax)
+
+Device-verified: full chain reaches `QUARANTINE success=1 reason=root`,
+KernelSU live and `su -c id` → `uid=0 context=u:r:ksu:s0`.
+
+## Usage
+
+Build (requires Zig 0.17.1):
+
+```bash
+zig build test              # host unit tests
+zig build -Drelease=true    # zig-out/bin/o3pe
+```
+
+Run on device (no arguments = full chain with tuned defaults):
+
+```bash
+adb push prebuilt/o3pe /data/local/tmp/o3pe
+adb push assets/ksu.ko /data/local/tmp/ksu.ko
+adb shell "chmod 755 /data/local/tmp/o3pe && cd /data/local/tmp && ./o3pe"
+```
+
+Optional single argument stops after a phase for bring-up:
+
+```bash
+./o3pe leak | enforce | cap
+./o3pe help
+```
+
+Swap the LKM without rebuilding: put **any** official KernelSU or derivative
+(e.g. KernelSU-Next / SukiSU) `.ko` built for this KMI at
+`/data/local/tmp/ksu.ko`.  The loader resolves every undefined symbol of that
+particular module by name against the target kernel's full kallsyms map
+(`src/kallsyms.bin`, 139,832 symbols) and rebinds it to `link_addr + slide`;
+it has no hard-coded per-version symbol table.  A module whose strong import
+is absent from the kernel fails with `KSU_SYMS missing=... first=...`.
+
+
+## Code conventions
+
+- Fallible syscall/library calls return Zig error unions (`SysError!T`,
+  `error{...}!T`); callers use `try` / `catch` / `if (...) |v| ... else |err|`.
+  No negative-errno sentinel returns or `errno()` unpacking.
+- Absent values are optionals (`?T`: `traceLastU64`, `readModuleBlacklistPtr`,
+  `capEff`, `validateSlide`, `FakeParams`, …).
+- `src/errno.zig` maps Linux errno values to named Zig errors once at the
+  raw syscall layer (`sys.zig` / `xr_sys.zig`); upper layers only handle
+  named errors.  `src/xr_root.zig`, `xr_net.zig`, `xr_leak.zig` use
+  `errdefer` for fd cleanup and return values (`Endpoint`, `MemInfo`,
+  `Run`) instead of C-style out-parameters.
+
+## Layout
+
+```
+src/
+  xring.zig       entry, CLI, phases, quarantine
+  errno.zig       errno <-> Zig error mapping
+  sys.zig         raw filesystem/process syscalls (SysError!T)
+  xr_sys.zig      raw socket/thread/futex/clock syscalls (SysError!T)
+  xr_profile.zig  target-kernel symbol addresses
+  xr_net.zig      4082-insn cBPF filter, socket builders, connect/accept loops
+  xr_race.zig     role-switch race + TCP_INFO gate
+  xr_leak.zig     pipe_buffer reclaim -> KASLR slide
+  xr_root.zig     guard sockets + UHID spray + write primitives
+  ksu.zig         generic LKM symbol rebinding + finit_module
+  kallsyms.zig    kallsyms.bin lookup (FNV-1a sorted hash table)
+  kallsyms.bin    generated 139,832-symbol map (link addresses)
+  log.zig         fsync-per-line logging
+  xr_test.zig / ksu_test.zig   host unit tests
+build.zig         build script (artifact zig-out/bin/o3pe)
+tools/
+  gen_kallsyms.py generates src/kallsyms.bin from kernel/syms.txt
+```
+
+## Chain
+
+1. **Trace**: install only `sbr` / `pcr` / `pco` kprobes (`sbr` prepares the
+   fake skb layout, `pcr` leaks this process's `cred`, `pco` reads
+   `__per_cpu_offset[cpu]`). Fork once to read the child's `cred`; tracing is
+   stopped during the leak phase and cleared + re-armed before each final race.
+2. **Leak** (≤ 8 stages): IPv6 TCP listener role-switch race
+   (`connect(AF_UNSPEC)`) leaves `ooo_last_skb` dangling; 384 × 128 KiB pipes
+   reclaim the slot, and leaked `pipe_buffer[2].ops` gives
+   `slide = ops - anon_pipe_buf_ops` (must be 2 MiB aligned).
+3. **Final stages** (≤ 8 per phase; 1648 guard sockets, 4928 × 512 B UHID
+   fake-skb spray):
+   - `enforce`: `__sock_wfree` at `selinux_state - 0x17c`, `truesize=1`
+     → `/sys/fs/selinux/enforce == 0`.
+   - `mb` (only if `module_blacklist=` on cmdline): `sock_rfree` decrements
+     the `module_blacklist` pointer value by `0x6b`.
+   - `cap`: `sock_rfree` with `per_cpu_fw_alloc = cred + 0x40 - pcoff`,
+     `truesize=0x1000` → `cap_effective = 0x1ffffffffff`.
+4. **LKM**: `.symtab` undefined symbols of `/data/local/tmp/ksu.ko` are looked
+   up in `kallsyms.bin` and rebound to `SHN_ABS` (`addr + slide`) → memfd →
+   `finit_module`; `EEXIST` counts as success (already live) and triggers a
+   best-effort `/data/local/tmp/ksufd.ko` load.  Works with any LKM whose
+   imported symbols exist in the target kernel.
+
+## Failure semantics (important)
+
+- Once any attempt has morphed a listener (`hazard_retained`), the process owns
+  descriptors referencing potentially freed kernel objects. Any fatal error
+  enters **QUARANTINE**: pause forever, keep every fd open, set
+  `oom_score_adj=-1000`, stop tracing. **Never kill a quarantined process**
+  (closing its fds can double-free and panic); reboot to reset.
+- Fatal signals (`HUP/INT/QUIT/TERM/PIPE/USR1/USR2/ALRM`) are ignored from
+  startup.
+- Gate misses before morph clean up and allow the next stage; an exhausted
+  phase quarantines.
+- Rebooting a boot that still holds hazard fds may itself panic on shutdown
+  (`boot_reason=kernel_panic,...`); reboot again to continue.
+- Logging fsyncs every line and the `/data/local/tmp` directory at startup so
+  the log survives an f2fs rollback after a panic.
+- `mb` branch is unit-tested but not exercised on device (no
+  `module_blacklist=` on the test device); `ksufd.ko` was absent and its
+  failure does not affect `su`.
+
+## Reference
+
+- Upstream: <https://github.com/ChaYeWuu/XRING-CVE-2026-143204> 
+

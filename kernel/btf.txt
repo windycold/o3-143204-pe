@@ -1,0 +1,518 @@
+# image=/root/.codebuddy/artifact/cve143204/kernel bytes=43006464 btf_candidates=['0x1af3000', '0x1e44958']
+# btf_base=0x1af3000 version=1 hdr_len=24 types=[0x1af3018,0x1f084cc) strings=[0x1f084cc,0x21ac035) ntypes=170739
+
+struct sk_buff id=1160 size=248 (0xf8) members=28
+  +   0x0 (bit     0) next                                     struct sk_buff *
+  +   0x8 (bit    64) prev                                     struct sk_buff *
+  +  0x10 (bit   128) dev                                      struct net_device *
+  +  0x10 (bit   128) dev_scratch                              unsigned long
+  +   0x0 (bit     0) rbnode                                   struct rb_node
+  +   0x0 (bit     0) list                                     struct list_head
+  +   0x0 (bit     0) ll_node                                  struct llist_node
+  +  0x18 (bit   192) sk                                       struct sock *
+  +  0x20 (bit   256) tstamp                                   long long
+  +  0x20 (bit   256) skb_mstamp_ns                            unsigned long long
+  +  0x28 (bit   320) cb                                       char[48]
+  +  0x58 (bit   704) _skb_refdst                              unsigned long
+  +  0x60 (bit   768) destructor                               func_proto *
+  +  0x58 (bit   704) tcp_tsorted_anchor                       struct list_head
+  +  0x58 (bit   704) _sk_redir                                unsigned long
+  +  0x68 (bit   832) _nfct                                    unsigned long
+  +  0x70 (bit   896) len                                      unsigned int
+  +  0x74 (bit   928) data_len                                 unsigned int
+  +  0x78 (bit   960) mac_len                                  unsigned short
+  +  0x7a (bit   976) hdr_len                                  unsigned short
+  +  0x7c (bit   992) queue_mapping                            unsigned short
+  +  0x7e (bit  1008) __cloned_offset                          unsigned char[0]
+  +  0x7e (bit  1008) cloned                                   unsigned char bitfield=1
+  +  0x7e (bit  1009) nohdr                                    unsigned char bitfield=1
+  +  0x7e (bit  1010) fclone                                   unsigned char bitfield=2
+  +  0x7e (bit  1012) peeked                                   unsigned char bitfield=1
+  +  0x7e (bit  1013) head_frag                                unsigned char bitfield=1
+  +  0x7e (bit  1014) pfmemalloc                               unsigned char bitfield=1
+  +  0x7e (bit  1015) pp_recycle                               unsigned char bitfield=1
+  +  0x7f (bit  1016) active_extensions                        unsigned char
+  +  0x80 (bit  1024) __pkt_type_offset                        unsigned char[0]
+  +  0x80 (bit  1024) pkt_type                                 unsigned char bitfield=3
+  +  0x80 (bit  1027) ignore_df                                unsigned char bitfield=1
+  +  0x80 (bit  1028) dst_pending_confirm                      unsigned char bitfield=1
+  +  0x80 (bit  1029) ip_summed                                unsigned char bitfield=2
+  +  0x80 (bit  1031) ooo_okay                                 unsigned char bitfield=1
+  +  0x81 (bit  1032) __mono_tc_offset                         unsigned char[0]
+  +  0x81 (bit  1032) tstamp_type                              unsigned char bitfield=2
+  +  0x81 (bit  1034) tc_at_ingress                            unsigned char bitfield=1
+  +  0x81 (bit  1035) tc_skip_classify                         unsigned char bitfield=1
+  +  0x81 (bit  1036) remcsum_offload                          unsigned char bitfield=1
+  +  0x81 (bit  1037) csum_complete_sw                         unsigned char bitfield=1
+  +  0x81 (bit  1038) csum_level                               unsigned char bitfield=2
+  +  0x82 (bit  1040) inner_protocol_type                      unsigned char bitfield=1
+  +  0x82 (bit  1041) l4_hash                                  unsigned char bitfield=1
+  +  0x82 (bit  1042) sw_hash                                  unsigned char bitfield=1
+  +  0x82 (bit  1043) wifi_acked_valid                         unsigned char bitfield=1
+  +  0x82 (bit  1044) wifi_acked                               unsigned char bitfield=1
+  +  0x82 (bit  1045) no_fcs                                   unsigned char bitfield=1
+  +  0x82 (bit  1046) encapsulation                            unsigned char bitfield=1
+  +  0x82 (bit  1047) encap_hdr_csum                           unsigned char bitfield=1
+  +  0x83 (bit  1048) csum_valid                               unsigned char bitfield=1
+  +  0x83 (bit  1049) ndisc_nodetype                           unsigned char bitfield=2
+  +  0x83 (bit  1051) nf_trace                                 unsigned char bitfield=1
+  +  0x83 (bit  1052) redirected                               unsigned char bitfield=1
+  +  0x83 (bit  1053) from_ingress                             unsigned char bitfield=1
+  +  0x83 (bit  1054) nf_skip_egress                           unsigned char bitfield=1
+  +  0x83 (bit  1055) slow_gro                                 unsigned char bitfield=1
+  +  0x84 (bit  1056) unreadable                               unsigned char bitfield=1
+  +  0x86 (bit  1072) tc_index                                 unsigned short
+  +  0x88 (bit  1088) alloc_cpu                                unsigned short
+  +  0x8c (bit  1120) csum                                     unsigned int
+  +  0x8c (bit  1120) csum_start                               unsigned short
+  +  0x8e (bit  1136) csum_offset                              unsigned short
+  +  0x90 (bit  1152) priority                                 unsigned int
+  +  0x94 (bit  1184) skb_iif                                  int
+  +  0x98 (bit  1216) hash                                     unsigned int
+  +  0x9c (bit  1248) vlan_all                                 unsigned int
+  +  0x9c (bit  1248) vlan_proto                               unsigned short
+  +  0x9e (bit  1264) vlan_tci                                 unsigned short
+  +  0xa0 (bit  1280) napi_id                                  unsigned int
+  +  0xa0 (bit  1280) sender_cpu                               unsigned int
+  +  0xa4 (bit  1312) secmark                                  unsigned int
+  +  0xa8 (bit  1344) mark                                     unsigned int
+  +  0xa8 (bit  1344) reserved_tailroom                        unsigned int
+  +  0xac (bit  1376) inner_protocol                           unsigned short
+  +  0xac (bit  1376) inner_ipproto                            unsigned char
+  +  0xae (bit  1392) inner_transport_header                   unsigned short
+  +  0xb0 (bit  1408) inner_network_header                     unsigned short
+  +  0xb2 (bit  1424) inner_mac_header                         unsigned short
+  +  0xb4 (bit  1440) protocol                                 unsigned short
+  +  0xb6 (bit  1456) transport_header                         unsigned short
+  +  0xb8 (bit  1472) network_header                           unsigned short
+  +  0xba (bit  1488) mac_header                               unsigned short
+  +  0xc0 (bit  1536) __kabi_reserved1                         unsigned long long
+  +  0xc8 (bit  1600) __kabi_reserved2                         unsigned long long
+  +  0x80 (bit  1024) headers                                  struct 
+  +  0xd0 (bit  1664) tail                                     unsigned int
+  +  0xd4 (bit  1696) end                                      unsigned int
+  +  0xd8 (bit  1728) head                                     unsigned char *
+  +  0xe0 (bit  1792) data                                     unsigned char *
+  +  0xe8 (bit  1856) truesize                                 unsigned int
+  +  0xec (bit  1888) users                                    struct refcount_struct
+  +  0xf0 (bit  1920) extensions                               struct skb_ext *
+
+struct tcp_sock id=63106 size=2432 (0x980) members=170
+  +   0x0 (bit     0) inet_conn                                struct inet_connection_sock
+  + 0x5d8 (bit 11968) __cacheline_group_begin__tcp_sock_read_tx unsigned char[0]
+  + 0x5d8 (bit 11968) max_window                               unsigned int
+  + 0x5dc (bit 12000) rcv_ssthresh                             unsigned int
+  + 0x5e0 (bit 12032) reordering                               unsigned int
+  + 0x5e4 (bit 12064) notsent_lowat                            unsigned int
+  + 0x5e8 (bit 12096) gso_segs                                 unsigned short
+  + 0x5f0 (bit 12160) retransmit_skb_hint                      struct sk_buff *
+  + 0x5f8 (bit 12224) __cacheline_group_end__tcp_sock_read_tx  unsigned char[0]
+  + 0x5f8 (bit 12224) __cacheline_group_begin__tcp_sock_read_txrx unsigned char[0]
+  + 0x5f8 (bit 12224) tsoffset                                 unsigned int
+  + 0x5fc (bit 12256) snd_wnd                                  unsigned int
+  + 0x600 (bit 12288) mss_cache                                unsigned int
+  + 0x604 (bit 12320) snd_cwnd                                 unsigned int
+  + 0x608 (bit 12352) prr_out                                  unsigned int
+  + 0x60c (bit 12384) lost_out                                 unsigned int
+  + 0x610 (bit 12416) sacked_out                               unsigned int
+  + 0x614 (bit 12448) tcp_header_len                           unsigned short
+  + 0x616 (bit 12464) scaling_ratio                            unsigned char
+  + 0x617 (bit 12472) chrono_type                              unsigned char bitfield=2
+  + 0x617 (bit 12474) repair                                   unsigned char bitfield=1
+  + 0x617 (bit 12475) tcp_usec_ts                              unsigned char bitfield=1
+  + 0x617 (bit 12476) is_sack_reneg                            unsigned char bitfield=1
+  + 0x617 (bit 12477) is_cwnd_limited                          unsigned char bitfield=1
+  + 0x617 (bit 12478) recvmsg_inq                              unsigned char bitfield=1
+  + 0x618 (bit 12480) __cacheline_group_end__tcp_sock_read_txrx unsigned char[0]
+  + 0x618 (bit 12480) __cacheline_group_begin__tcp_sock_read_rx unsigned char[0]
+  + 0x618 (bit 12480) copied_seq                               unsigned int
+  + 0x61c (bit 12512) snd_wl1                                  unsigned int
+  + 0x620 (bit 12544) tlp_high_seq                             unsigned int
+  + 0x624 (bit 12576) rttvar_us                                unsigned int
+  + 0x628 (bit 12608) retrans_out                              unsigned int
+  + 0x62c (bit 12640) advmss                                   unsigned short
+  + 0x62e (bit 12656) urg_data                                 unsigned short
+  + 0x630 (bit 12672) lost                                     unsigned int
+  + 0x634 (bit 12704) snd_ssthresh                             unsigned int
+  + 0x638 (bit 12736) rtt_min                                  struct minmax
+  + 0x650 (bit 12928) out_of_order_queue                       struct rb_root
+  + 0x658 (bit 12992) __cacheline_group_end__tcp_sock_read_rx  unsigned char[0]
+  + 0x680 (bit 13312) __cacheline_group_begin__tcp_sock_write_tx unsigned char[0]
+  + 0x680 (bit 13312) segs_out                                 unsigned int
+  + 0x684 (bit 13344) data_segs_out                            unsigned int
+  + 0x688 (bit 13376) bytes_sent                               unsigned long long
+  + 0x690 (bit 13440) snd_sml                                  unsigned int
+  + 0x694 (bit 13472) chrono_start                             unsigned int
+  + 0x698 (bit 13504) chrono_stat                              unsigned int[3]
+  + 0x6a4 (bit 13600) write_seq                                unsigned int
+  + 0x6a8 (bit 13632) pushed_seq                               unsigned int
+  + 0x6ac (bit 13664) lsndtime                                 unsigned int
+  + 0x6b0 (bit 13696) mdev_us                                  unsigned int
+  + 0x6b4 (bit 13728) rtt_seq                                  unsigned int
+  + 0x6b8 (bit 13760) tcp_wstamp_ns                            unsigned long long
+  + 0x6c0 (bit 13824) accecn_opt_tstamp                        unsigned long long
+  + 0x6c8 (bit 13888) tsorted_sent_queue                       struct list_head
+  + 0x6d8 (bit 14016) highest_sack                             struct sk_buff *
+  + 0x6e0 (bit 14080) ecn_flags                                unsigned char
+  + 0x6e1 (bit 14088) __cacheline_group_end__tcp_sock_write_tx unsigned char[0]
+  + 0x6e1 (bit 14088) __cacheline_group_begin__tcp_sock_write_txrx unsigned char[0]
+  + 0x6e1 (bit 14088) nonagle                                  unsigned char bitfield=4
+  + 0x6e1 (bit 14092) rate_app_limited                         unsigned char bitfield=1
+  + 0x6e2 (bit 14096) received_ce_pending                      unsigned char bitfield=4
+  + 0x6e2 (bit 14100) unused2                                  unsigned char bitfield=4
+  + 0x6e3 (bit 14104) accecn_minlen                            unsigned char bitfield=2
+  + 0x6e3 (bit 14106) est_ecnfield                             unsigned char bitfield=2
+  + 0x6e3 (bit 14108) accecn_opt_demand                        unsigned char bitfield=2
+  + 0x6e3 (bit 14110) prev_ecnfield                            unsigned char bitfield=2
+  + 0x6e4 (bit 14112) pred_flags                               unsigned int
+  + 0x6e8 (bit 14144) tcp_clock_cache                          unsigned long long
+  + 0x6f0 (bit 14208) tcp_mstamp                               unsigned long long
+  + 0x6f8 (bit 14272) rcv_nxt                                  unsigned int
+  + 0x6fc (bit 14304) snd_nxt                                  unsigned int
+  + 0x700 (bit 14336) snd_una                                  unsigned int
+  + 0x704 (bit 14368) window_clamp                             unsigned int
+  + 0x708 (bit 14400) srtt_us                                  unsigned int
+  + 0x70c (bit 14432) packets_out                              unsigned int
+  + 0x710 (bit 14464) snd_up                                   unsigned int
+  + 0x714 (bit 14496) delivered                                unsigned int
+  + 0x718 (bit 14528) delivered_ce                             unsigned int
+  + 0x71c (bit 14560) received_ce                              unsigned int
+  + 0x720 (bit 14592) received_ecn_bytes                       unsigned int[3]
+  + 0x72c (bit 14688) app_limited                              unsigned int
+  + 0x730 (bit 14720) rcv_wnd                                  unsigned int
+  + 0x734 (bit 14752) rcv_tstamp                               unsigned int
+  + 0x738 (bit 14784) rx_opt                                   struct tcp_options_received
+  + 0x750 (bit 14976) __cacheline_group_end__tcp_sock_write_txrx unsigned char[0]
+  + 0x750 (bit 14976) __cacheline_group_begin__tcp_sock_write_rx unsigned char[0]
+  + 0x750 (bit 14976) bytes_received                           unsigned long long
+  + 0x758 (bit 15040) segs_in                                  unsigned int
+  + 0x75c (bit 15072) data_segs_in                             unsigned int
+  + 0x760 (bit 15104) rcv_wup                                  unsigned int
+  + 0x764 (bit 15136) max_packets_out                          unsigned int
+  + 0x768 (bit 15168) cwnd_usage_seq                           unsigned int
+  + 0x76c (bit 15200) rate_delivered                           unsigned int
+  + 0x770 (bit 15232) rate_interval_us                         unsigned int
+  + 0x774 (bit 15264) rcv_rtt_last_tsecr                       unsigned int
+  + 0x778 (bit 15296) delivered_ecn_bytes                      unsigned int[3]
+  + 0x788 (bit 15424) first_tx_mstamp                          unsigned long long
+  + 0x790 (bit 15488) delivered_mstamp                         unsigned long long
+  + 0x798 (bit 15552) bytes_acked                              unsigned long long
+  + 0x7a0 (bit 15616) rcv_rtt_est                              struct 
+  + 0x7b0 (bit 15744) rcvq_space                               struct 
+  + 0x7c0 (bit 15872) __cacheline_group_end__tcp_sock_write_rx unsigned char[0]
+  + 0x7c0 (bit 15872) dsack_dups                               unsigned int
+  + 0x7c4 (bit 15904) compressed_ack_rcv_nxt                   unsigned int
+  + 0x7c8 (bit 15936) tsq_node                                 struct list_head
+  + 0x7d8 (bit 16064) rack                                     struct tcp_rack
+  + 0x7f0 (bit 16256) compressed_ack                           unsigned char
+  + 0x7f1 (bit 16264) dup_ack_counter                          unsigned char bitfield=2
+  + 0x7f1 (bit 16266) tlp_retrans                              unsigned char bitfield=1
+  + 0x7f1 (bit 16267) syn_ect_snt                              unsigned char bitfield=2
+  + 0x7f1 (bit 16269) syn_ect_rcv                              unsigned char bitfield=2
+  + 0x7f1 (bit 16271) thin_lto                                 unsigned char bitfield=1
+  + 0x7f2 (bit 16272) fastopen_connect                         unsigned char bitfield=1
+  + 0x7f2 (bit 16273) fastopen_no_cookie                       unsigned char bitfield=1
+  + 0x7f2 (bit 16274) fastopen_client_fail                     unsigned char bitfield=2
+  + 0x7f2 (bit 16276) frto                                     unsigned char bitfield=1
+  + 0x7f3 (bit 16280) repair_queue                             unsigned char
+  + 0x7f4 (bit 16288) save_syn                                 unsigned char bitfield=2
+  + 0x7f4 (bit 16290) syn_data                                 unsigned char bitfield=1
+  + 0x7f4 (bit 16291) syn_fastopen                             unsigned char bitfield=1
+  + 0x7f4 (bit 16292) syn_fastopen_exp                         unsigned char bitfield=1
+  + 0x7f4 (bit 16293) syn_fastopen_ch                          unsigned char bitfield=1
+  + 0x7f4 (bit 16294) syn_data_acked                           unsigned char bitfield=1
+  + 0x7f4 (bit 16295) syn_fastopen_child                       unsigned char bitfield=1
+  + 0x7f5 (bit 16296) keepalive_probes                         unsigned char
+  + 0x7f6 (bit 16304) accecn_fail_mode                         unsigned char bitfield=4
+  + 0x7f6 (bit 16308) saw_accecn_opt                           unsigned char bitfield=2
+  + 0x7f8 (bit 16320) tcp_tx_delay                             unsigned int
+  + 0x7fc (bit 16352) mdev_max_us                              unsigned int
+  + 0x800 (bit 16384) reord_seen                               unsigned int
+  + 0x804 (bit 16416) snd_cwnd_cnt                             unsigned int
+  + 0x808 (bit 16448) snd_cwnd_clamp                           unsigned int
+  + 0x80c (bit 16480) snd_cwnd_used                            unsigned int
+  + 0x810 (bit 16512) snd_cwnd_stamp                           unsigned int
+  + 0x814 (bit 16544) prior_cwnd                               unsigned int
+  + 0x818 (bit 16576) prr_delivered                            unsigned int
+  + 0x81c (bit 16608) last_oow_ack_time                        unsigned int
+  + 0x820 (bit 16640) pacing_timer                             struct hrtimer
+  + 0x860 (bit 17152) compressed_ack_timer                     struct hrtimer
+  + 0x8a0 (bit 17664) ooo_last_skb                             struct sk_buff *
+  + 0x8a8 (bit 17728) duplicate_sack                           struct tcp_sack_block[1]
+  + 0x8b0 (bit 17792) selective_acks                           struct tcp_sack_block[4]
+  + 0x8d0 (bit 18048) recv_sack_cache                          struct tcp_sack_block[4]
+  + 0x8f0 (bit 18304) prior_ssthresh                           unsigned int
+  + 0x8f4 (bit 18336) high_seq                                 unsigned int
+  + 0x8f8 (bit 18368) retrans_stamp                            unsigned int
+  + 0x8fc (bit 18400) undo_marker                              unsigned int
+  + 0x900 (bit 18432) undo_retrans                             int
+  + 0x904 (bit 18464) mtu_info                                 unsigned int
+  + 0x908 (bit 18496) bytes_retrans                            unsigned long long
+  + 0x910 (bit 18560) total_retrans                            unsigned int
+  + 0x914 (bit 18592) rto_stamp                                unsigned int
+  + 0x918 (bit 18624) total_rto                                unsigned short
+  + 0x91a (bit 18640) total_rto_recoveries                     unsigned short
+  + 0x91c (bit 18656) total_rto_time                           unsigned int
+  + 0x920 (bit 18688) urg_seq                                  unsigned int
+  + 0x924 (bit 18720) keepalive_time                           unsigned int
+  + 0x928 (bit 18752) keepalive_intvl                          unsigned int
+  + 0x92c (bit 18784) linger2                                  int
+  + 0x930 (bit 18816) bpf_sock_ops_cb_flags                    unsigned char
+  + 0x931 (bit 18824) bpf_chg_cc_inprogress                    unsigned char bitfield=1
+  + 0x932 (bit 18832) timeout_rehash                           unsigned short
+  + 0x934 (bit 18848) rcv_ooopack                              unsigned int
+  + 0x938 (bit 18880) mtu_probe                                struct 
+  + 0x940 (bit 18944) plb_rehash                               unsigned int
+  + 0x948 (bit 19008) fastopen_req                             struct tcp_fastopen_request *
+  + 0x950 (bit 19072) fastopen_rsk                             struct request_sock *
+  + 0x958 (bit 19136) saved_syn                                struct saved_syn *
+  + 0x960 (bit 19200) __kabi_reserved1                         unsigned long long
+  + 0x968 (bit 19264) android_oem_data1                        unsigned long long
+
+struct inet_connection_sock id=63109 size=1496 (0x5d8) members=32
+  +   0x0 (bit     0) icsk_inet                                struct inet_sock
+  + 0x450 (bit  8832) icsk_accept_queue                        struct request_sock_queue
+  + 0x498 (bit  9408) icsk_bind_hash                           struct inet_bind_bucket *
+  + 0x4a0 (bit  9472) icsk_bind2_hash                          struct inet_bind2_bucket *
+  + 0x4a8 (bit  9536) icsk_retransmit_timer                    struct timer_list
+  + 0x4d0 (bit  9856) icsk_delack_timer                        struct timer_list
+  + 0x4f8 (bit 10176) icsk_rto                                 unsigned int
+  + 0x4fc (bit 10208) icsk_rto_min                             unsigned int
+  + 0x500 (bit 10240) icsk_rto_max                             unsigned int
+  + 0x504 (bit 10272) icsk_delack_max                          unsigned int
+  + 0x508 (bit 10304) icsk_pmtu_cookie                         unsigned int
+  + 0x510 (bit 10368) icsk_ca_ops                              struct tcp_congestion_ops *
+  + 0x518 (bit 10432) icsk_af_ops                              struct inet_connection_sock_af_ops *
+  + 0x520 (bit 10496) icsk_ulp_ops                             struct tcp_ulp_ops *
+  + 0x528 (bit 10560) icsk_ulp_data                            void *
+  + 0x530 (bit 10624) icsk_sync_mss                            func_proto *
+  + 0x538 (bit 10688) icsk_ca_state                            unsigned char bitfield=5
+  + 0x538 (bit 10693) icsk_ca_initialized                      unsigned char bitfield=1
+  + 0x538 (bit 10694) icsk_ca_setsockopt                       unsigned char bitfield=1
+  + 0x538 (bit 10695) icsk_ca_dst_locked                       unsigned char bitfield=1
+  + 0x539 (bit 10696) icsk_retransmits                         unsigned char
+  + 0x53a (bit 10704) icsk_pending                             unsigned char
+  + 0x53b (bit 10712) icsk_backoff                             unsigned char
+  + 0x53c (bit 10720) icsk_syn_retries                         unsigned char
+  + 0x53d (bit 10728) icsk_probes_out                          unsigned char
+  + 0x53e (bit 10736) icsk_ext_hdr_len                         unsigned short
+  + 0x540 (bit 10752) icsk_ack                                 struct 
+  + 0x550 (bit 10880) icsk_mtup                                struct 
+  + 0x560 (bit 11008) icsk_probes_tstamp                       unsigned int
+  + 0x564 (bit 11040) icsk_user_timeout                        unsigned int
+  + 0x568 (bit 11072) __kabi_reserved1                         unsigned long long
+  + 0x570 (bit 11136) icsk_ca_priv                             unsigned long long[13]
+
+struct cred id=635 size=184 (0xb8) members=26
+  +   0x0 (bit     0) usage                                    struct 
+  +   0x8 (bit    64) uid                                      struct 
+  +   0xc (bit    96) gid                                      struct 
+  +  0x10 (bit   128) suid                                     struct 
+  +  0x14 (bit   160) sgid                                     struct 
+  +  0x18 (bit   192) euid                                     struct 
+  +  0x1c (bit   224) egid                                     struct 
+  +  0x20 (bit   256) fsuid                                    struct 
+  +  0x24 (bit   288) fsgid                                    struct 
+  +  0x28 (bit   320) securebits                               unsigned int
+  +  0x30 (bit   384) cap_inheritable                          struct 
+  +  0x38 (bit   448) cap_permitted                            struct 
+  +  0x40 (bit   512) cap_effective                            struct 
+  +  0x48 (bit   576) cap_bset                                 struct 
+  +  0x50 (bit   640) cap_ambient                              struct 
+  +  0x58 (bit   704) jit_keyring                              unsigned char
+  +  0x60 (bit   768) session_keyring                          struct key *
+  +  0x68 (bit   832) process_keyring                          struct key *
+  +  0x70 (bit   896) thread_keyring                           struct key *
+  +  0x78 (bit   960) request_key_auth                         struct key *
+  +  0x80 (bit  1024) security                                 void *
+  +  0x88 (bit  1088) user                                     struct user_struct *
+  +  0x90 (bit  1152) user_ns                                  struct user_namespace *
+  +  0x98 (bit  1216) ucounts                                  struct ucounts *
+  +  0xa0 (bit  1280) group_info                               struct group_info *
+  +  0xa8 (bit  1344) non_rcu                                  int
+  +  0xa8 (bit  1344) rcu                                      struct callback_head
+
+struct sk_buff_fclones id=63443 size=504 (0x1f8) members=3
+  +   0x0 (bit     0) skb1                                     struct sk_buff
+  +  0xf8 (bit  1984) skb2                                     struct sk_buff
+  + 0x1f0 (bit  3968) fclone_ref                               struct refcount_struct
+
+struct pipe_buffer id=8531 size=40 (0x28) members=6
+  +   0x0 (bit     0) page                                     struct page *
+  +   0x8 (bit    64) offset                                   unsigned int
+  +   0xc (bit    96) len                                      unsigned int
+  +  0x10 (bit   128) ops                                      struct pipe_buf_operations *
+  +  0x18 (bit   192) flags                                    unsigned int
+  +  0x20 (bit   256) private                                  unsigned long
+
+struct sk_buff_head id=1274 size=24 (0x18) members=3
+  +   0x0 (bit     0) next                                     struct sk_buff *
+  +   0x8 (bit    64) prev                                     struct sk_buff *
+  +   0x0 (bit     0) list                                     struct sk_buff_list
+  +  0x10 (bit   128) qlen                                     unsigned int
+  +  0x14 (bit   160) lock                                     struct spinlock
+
+struct request_sock id=3157 size=232 (0xe8) members=14
+  +   0x0 (bit     0) __req_common                             struct sock_common
+  +  0x88 (bit  1088) dl_next                                  struct request_sock *
+  +  0x90 (bit  1152) mss                                      unsigned short
+  +  0x92 (bit  1168) num_retrans                              unsigned char
+  +  0x93 (bit  1176) syncookie                                unsigned char bitfield=1
+  +  0x93 (bit  1177) num_timeout                              unsigned char bitfield=7
+  +  0x94 (bit  1184) ts_recent                                unsigned int
+  +  0x98 (bit  1216) rsk_timer                                struct timer_list
+  +  0xc0 (bit  1536) rsk_ops                                  struct request_sock_ops *
+  +  0xc8 (bit  1600) sk                                       struct sock *
+  +  0xd0 (bit  1664) saved_syn                                struct saved_syn *
+  +  0xd8 (bit  1728) secid                                    unsigned int
+  +  0xdc (bit  1760) peer_secid                               unsigned int
+  +  0xe0 (bit  1792) timeout                                  unsigned int
+
+struct inet_timewait_sock id=65113 size=216 (0xd8) members=17
+  +   0x0 (bit     0) __tw_common                              struct sock_common
+  +  0x88 (bit  1088) tw_mark                                  unsigned int
+  +  0x8c (bit  1120) tw_substate                              unsigned char
+  +  0x8d (bit  1128) tw_rcv_wscale                            unsigned char
+  +  0x8e (bit  1136) tw_sport                                 unsigned short
+  +  0x90 (bit  1152) tw_transparent                           unsigned int bitfield=1
+  +  0x90 (bit  1153) tw_flowlabel                             unsigned int bitfield=20
+  +  0x92 (bit  1173) tw_usec_ts                               unsigned int bitfield=1
+  +  0x92 (bit  1174) tw_connect_bind                          unsigned int bitfield=1
+  +  0x92 (bit  1175) tw_pad                                   unsigned int bitfield=1
+  +  0x93 (bit  1176) tw_tos                                   unsigned int bitfield=8
+  +  0x94 (bit  1184) tw_txhash                                unsigned int
+  +  0x98 (bit  1216) tw_priority                              unsigned int
+  +  0x9c (bit  1248) tw_entry_stamp                           unsigned int
+  +  0xa0 (bit  1280) tw_timer                                 struct timer_list
+  +  0xc8 (bit  1600) tw_tb                                    struct inet_bind_bucket *
+  +  0xd0 (bit  1664) tw_tb2                                   struct inet_bind2_bucket *
+
+struct sock id=3010 size=856 (0x358) members=118
+  +   0x0 (bit     0) __sk_common                              struct sock_common
+  +  0x88 (bit  1088) __cacheline_group_begin__sock_write_rx   unsigned char[0]
+  +  0x88 (bit  1088) sk_drops                                 struct 
+  +  0x8c (bit  1120) sk_peek_off                              int
+  +  0x90 (bit  1152) sk_error_queue                           struct sk_buff_head
+  +  0xa8 (bit  1344) sk_receive_queue                         struct sk_buff_head
+  +  0xc0 (bit  1536) sk_backlog                               struct 
+  +  0xd8 (bit  1728) __cacheline_group_end__sock_write_rx     unsigned char[0]
+  +  0xd8 (bit  1728) __cacheline_group_begin__sock_read_rx    unsigned char[0]
+  +  0xd8 (bit  1728) sk_rx_dst                                struct dst_entry *
+  +  0xe0 (bit  1792) sk_rx_dst_ifindex                        int
+  +  0xe4 (bit  1824) sk_rx_dst_cookie                         unsigned int
+  +  0xe8 (bit  1856) sk_ll_usec                               unsigned int
+  +  0xec (bit  1888) sk_napi_id                               unsigned int
+  +  0xf0 (bit  1920) sk_busy_poll_budget                      unsigned short
+  +  0xf2 (bit  1936) sk_prefer_busy_poll                      unsigned char
+  +  0xf3 (bit  1944) sk_userlocks                             unsigned char
+  +  0xf4 (bit  1952) sk_rcvbuf                                int
+  +  0xf8 (bit  1984) sk_filter                                struct sk_filter *
+  + 0x100 (bit  2048) sk_wq                                    struct socket_wq *
+  + 0x100 (bit  2048) sk_wq_raw                                struct socket_wq *
+  + 0x108 (bit  2112) sk_data_ready                            func_proto *
+  + 0x110 (bit  2176) sk_rcvtimeo                              long
+  + 0x118 (bit  2240) sk_rcvlowat                              int
+  + 0x11c (bit  2272) __cacheline_group_end__sock_read_rx      unsigned char[0]
+  + 0x11c (bit  2272) __cacheline_group_begin__sock_read_rxtx  unsigned char[0]
+  + 0x11c (bit  2272) sk_err                                   int
+  + 0x120 (bit  2304) sk_socket                                struct socket *
+  + 0x128 (bit  2368) sk_memcg                                 struct mem_cgroup *
+  + 0x130 (bit  2432) sk_policy                                struct xfrm_policy *[2]
+  + 0x140 (bit  2560) __cacheline_group_end__sock_read_rxtx    unsigned char[0]
+  + 0x140 (bit  2560) __cacheline_group_begin__sock_write_rxtx unsigned char[0]
+  + 0x140 (bit  2560) sk_lock                                  struct 
+  + 0x160 (bit  2816) sk_reserved_mem                          unsigned int
+  + 0x164 (bit  2848) sk_forward_alloc                         int
+  + 0x168 (bit  2880) sk_tsflags                               unsigned int
+  + 0x16c (bit  2912) __cacheline_group_end__sock_write_rxtx   unsigned char[0]
+  + 0x16c (bit  2912) __cacheline_group_begin__sock_write_tx   unsigned char[0]
+  + 0x16c (bit  2912) sk_write_pending                         int
+  + 0x170 (bit  2944) sk_omem_alloc                            struct 
+  + 0x174 (bit  2976) sk_err_soft                              int
+  + 0x178 (bit  3008) sk_wmem_queued                           int
+  + 0x17c (bit  3040) sk_wmem_alloc                            struct refcount_struct
+  + 0x180 (bit  3072) sk_tsq_flags                             unsigned long
+  + 0x188 (bit  3136) sk_send_head                             struct sk_buff *
+  + 0x188 (bit  3136) tcp_rtx_queue                            struct rb_root
+  + 0x190 (bit  3200) sk_write_queue                           struct sk_buff_head
+  + 0x1a8 (bit  3392) sk_dst_pending_confirm                   unsigned int
+  + 0x1ac (bit  3424) sk_pacing_status                         unsigned int
+  + 0x1b0 (bit  3456) sk_frag                                  struct page_frag
+  + 0x1c0 (bit  3584) sk_timer                                 struct timer_list
+  + 0x1e8 (bit  3904) sk_pacing_rate                           unsigned long
+  + 0x1f0 (bit  3968) sk_zckey                                 struct 
+  + 0x1f4 (bit  4000) sk_tskey                                 struct 
+  + 0x1f8 (bit  4032) __cacheline_group_end__sock_write_tx     unsigned char[0]
+  + 0x1f8 (bit  4032) __cacheline_group_begin__sock_read_tx    unsigned char[0]
+  + 0x1f8 (bit  4032) sk_max_pacing_rate                       unsigned long
+  + 0x200 (bit  4096) sk_sndtimeo                              long
+  + 0x208 (bit  4160) sk_priority                              unsigned int
+  + 0x20c (bit  4192) sk_mark                                  unsigned int
+  + 0x210 (bit  4224) sk_uid                                   struct 
+  + 0x214 (bit  4256) sk_protocol                              unsigned short
+  + 0x216 (bit  4272) sk_type                                  unsigned short
+  + 0x218 (bit  4288) sk_dst_cache                             struct dst_entry *
+  + 0x220 (bit  4352) sk_route_caps                            unsigned long long
+  + 0x228 (bit  4416) sk_gso_type                              unsigned short
+  + 0x22a (bit  4432) sk_gso_max_segs                          unsigned short
+  + 0x22c (bit  4448) sk_gso_max_size                          unsigned int
+  + 0x230 (bit  4480) sk_allocation                            unsigned int
+  + 0x234 (bit  4512) sk_txhash                                unsigned int
+  + 0x238 (bit  4544) sk_sndbuf                                int
+  + 0x23c (bit  4576) sk_pacing_shift                          unsigned char
+  + 0x23d (bit  4584) sk_use_task_frag                         _Bool
+  + 0x23e (bit  4592) __cacheline_group_end__sock_read_tx      unsigned char[0]
+  + 0x23e (bit  4592) sk_gso_disabled                          unsigned char bitfield=1
+  + 0x23e (bit  4593) sk_kern_sock                             unsigned char bitfield=1
+  + 0x23e (bit  4594) sk_no_check_tx                           unsigned char bitfield=1
+  + 0x23e (bit  4595) sk_no_check_rx                           unsigned char bitfield=1
+  + 0x23f (bit  4600) sk_shutdown                              unsigned char
+  + 0x240 (bit  4608) sk_lingertime                            unsigned long
+  + 0x248 (bit  4672) sk_prot_creator                          struct proto *
+  + 0x250 (bit  4736) sk_callback_lock                         struct 
+  + 0x258 (bit  4800) sk_ack_backlog                           unsigned int
+  + 0x25c (bit  4832) sk_max_ack_backlog                       unsigned int
+  + 0x260 (bit  4864) sk_ino                                   unsigned long
+  + 0x268 (bit  4928) sk_peer_lock                             struct spinlock
+  + 0x26c (bit  4960) sk_bind_phc                              int
+  + 0x270 (bit  4992) sk_peer_pid                              struct pid *
+  + 0x278 (bit  5056) sk_peer_cred                             struct cred *
+  + 0x280 (bit  5120) sk_stamp                                 long long
+  + 0x288 (bit  5184) sk_disconnects                           int
+  + 0x28c (bit  5216) sk_txrehash                              unsigned char
+  + 0x28c (bit  5216) sk_scm_recv_flags                        unsigned char
+  + 0x28c (bit  5216) sk_scm_credentials                       unsigned char bitfield=1
+  + 0x28c (bit  5217) sk_scm_security                          unsigned char bitfield=1
+  + 0x28c (bit  5218) sk_scm_pidfd                             unsigned char bitfield=1
+  + 0x28c (bit  5219) sk_scm_rights                            unsigned char bitfield=1
+  + 0x28c (bit  5220) sk_scm_unused                            unsigned char bitfield=4
+  + 0x28d (bit  5224) sk_clockid                               unsigned char
+  + 0x28e (bit  5232) sk_txtime_deadline_mode                  unsigned char bitfield=1
+  + 0x28e (bit  5233) sk_txtime_report_errors                  unsigned char bitfield=1
+  + 0x28e (bit  5234) sk_txtime_unused                         unsigned char bitfield=6
+  + 0x28f (bit  5240) sk_bpf_cb_flags                          unsigned char
+  + 0x290 (bit  5248) sk_user_data                             void *
+  + 0x298 (bit  5312) sk_security                              void *
+  + 0x2a0 (bit  5376) sk_cgrp_data                             struct sock_cgroup_data
+  + 0x2b0 (bit  5504) sk_state_change                          func_proto *
+  + 0x2b8 (bit  5568) sk_write_space                           func_proto *
+  + 0x2c0 (bit  5632) sk_error_report                          func_proto *
+  + 0x2c8 (bit  5696) sk_backlog_rcv                           func_proto *
+  + 0x2d0 (bit  5760) sk_destruct                              func_proto *
+  + 0x2d8 (bit  5824) sk_reuseport_cb                          struct sock_reuseport *
+  + 0x2e0 (bit  5888) sk_bpf_storage                           struct bpf_local_storage *
+  + 0x2e8 (bit  5952) sk_drop_counters                         struct numa_drop_counters *
+  + 0x2f0 (bit  6016) sk_rcu                                   struct callback_head
+  + 0x300 (bit  6144) ns_tracker                               struct 
+  + 0x300 (bit  6144) sk_user_frags                            struct xarray
+  + 0x310 (bit  6272) __kabi_reserved1                         unsigned long long
+  + 0x318 (bit  6336) __kabi_reserved2                         unsigned long long
+  + 0x320 (bit  6400) __kabi_reserved3                         unsigned long long
+  + 0x328 (bit  6464) __kabi_reserved4                         unsigned long long
+  + 0x330 (bit  6528) __kabi_reserved5                         unsigned long long
+  + 0x338 (bit  6592) __kabi_reserved6                         unsigned long long
+  + 0x340 (bit  6656) __kabi_reserved7                         unsigned long long
+  + 0x348 (bit  6720) __kabi_reserved8                         unsigned long long
+  + 0x350 (bit  6784) android_oem_data1                        unsigned long long
+
+### socket_lock: NOT FOUND in BTF
