@@ -276,7 +276,8 @@ pub fn main() void {
 
     // Install /data/local/tmp/ksu.ko: any official or derivative LKM built
     // for a compatible kernel works, because symbols are resolved by name
-    // against the target kernel's full kallsyms map (see ksu.zig).
+    // against the embedded curated target-kernel symbol table (see ksu.zig;
+    // regenerate with tools/gen_kallsyms.py --ko <module.ko> for another LKM).
     var ksu_ok = false;
     var ksu_live = ksu.moduleLive();
     if (ksu.loadFile(KSU_KO, slide, "allow_shell=1")) |st| {

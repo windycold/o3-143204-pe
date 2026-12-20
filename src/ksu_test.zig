@@ -75,7 +75,7 @@ fn makeFixture() Fixture {
     return f;
 }
 
-test "patchSyms rebinds arbitrary kernel symbols from the full kallsyms map" {
+test "patchSyms rebinds kernel symbols from the curated kallsyms map" {
     var f = makeFixture();
     const buf = &f.buf;
     const slide: u64 = 0x100000;

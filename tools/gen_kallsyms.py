@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
 """Generate the compact target-kernel symbol table used by the o3pe LKM loader.
 
-The loader must resolve arbitrary undefined symbols of any compatible LKM
-(official KernelSU or derivatives), not just a hard-coded 469-symbol table.
-docs/kernel/syms.txt is the full kallsyms dump (link-time addresses, base
-KERNEL_BASE) of the target kernel image.  We turn it into a sorted
-FNV-1a-64-hash -> 32-bit-base-offset blob embedded into the Zig binary.
+The exploit's own addresses are hard-coded in target/profile files.  The only
+runtime symbol lookup is rebinding the undefined symbols of the KernelSU LKM
+(`ksu.zig`), so embedding the whole 139,832-entry kernel kallsyms map (~1.7 MB
+blob) is unnecessary.  By default this script embeds only a small curated
+allow-list (`tools/ksu_syms.txt`, ~268 symbols / ~3.2 KB blob) covering the
+symbols imported by the supported KernelSU LKM variants plus the lookup tests.
+
+`kernel/syms.txt` is the full kernel symbol dump (link-time addresses, base
+KERNEL_BASE).  Each selected name becomes a sorted FNV-1a-64 hash + 32-bit
+base offset entry.
 
 Blob layout (little endian):
   header:  magic "O3KL" (4), version u32 = 1, count u32, base u64  (20 bytes)
   hashes:  count * u64  (sorted ascending)
   offsets: count * u32  (addr - base, same order as hashes)
 
-Usage: gen_kallsyms.py [syms.txt] [out.bin]
-Defaults: kernel/syms.txt -> src/kallsyms.bin
+Usage:
+  gen_kallsyms.py [syms.txt] [out.bin]            # curated allow-list (default)
+  gen_kallsyms.py --ko assets/ksu.ko              # also include symbols from a .ko
+  gen_kallsyms.py --symbols extra_names.txt       # also include a name list
+  gen_kallsyms.py --all                           # embed the full kallsyms map
+
+Defaults: kernel/syms.txt -> src/kallsyms.bin; allow-list tools/ksu_syms.txt
 """
+import argparse
 import os
 import struct
 import sys
@@ -56,13 +67,101 @@ def load_symbols(path: str):
     return table
 
 
+def load_name_list(path: str):
+    names = set()
+    with open(path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            names.add(line.split()[0])
+    return names
+
+
+def load_ko_undef(path: str):
+    """Return strong SHN_UNDEF symbol names from an aarch64 ELF .symtab."""
+    data = open(path, "rb").read()
+    if len(data) < 0x40 or data[:4] != b"\x7fELF" or data[4] != 2 or data[5] != 1:
+        raise SystemExit(f"not a little-endian ELF64 file: {path}")
+    e_shoff = struct.unpack_from("<Q", data, 0x28)[0]
+    e_shentsize = struct.unpack_from("<H", data, 0x3A)[0]
+    e_shnum = struct.unpack_from("<H", data, 0x3C)[0]
+    e_shstrndx = struct.unpack_from("<H", data, 0x3E)[0]
+    sections = []
+    for i in range(e_shnum):
+        off = e_shoff + i * e_shentsize
+        sections.append(struct.unpack_from("<IIQQQQIIQQ", data, off))
+    if not sections or e_shstrndx >= len(sections):
+        raise SystemExit(f"no section headers in {path}")
+    shstr = sections[e_shstrndx]
+
+    def cstr(base, off):
+        end = data.find(b"\0", base + off)
+        if end < 0:
+            end = len(data)
+        return data[base + off:end].decode("utf-8", "replace")
+
+    symtab = None
+    strtab = None
+    for s in sections:
+        if cstr(shstr[4], s[0]) == ".symtab":
+            symtab = s
+            link = s[6]
+            if link >= len(sections):
+                raise SystemExit(f"bad .symtab sh_link in {path}")
+            strtab = sections[link]
+            break
+    if symtab is None:
+        raise SystemExit(f"no .symtab (stripped?) in {path}")
+    names = set()
+    sdata = data[symtab[4]:symtab[4] + symtab[5]]
+    strdata = data[strtab[4]:strtab[4] + strtab[5]]
+    for off in range(0, len(sdata) - 23, 24):
+        st_name, st_info, _other, st_shndx, _value, _size = struct.unpack_from("<IBBHQQ", sdata, off)
+        if st_shndx != 0 or st_name == 0:
+            continue
+        if (st_info >> 4) == 2:  # STB_WEAK: left to the kernel resolver
+            continue
+        end = strdata.find(b"\0", st_name)
+        if end < 0:
+            end = len(strdata)
+        names.add(strdata[st_name:end].decode("utf-8", "replace"))
+    return names
+
+
 def main():
-    syms_path = sys.argv[1] if len(sys.argv) > 1 else "kernel/syms.txt"
-    out_path = sys.argv[2] if len(sys.argv) > 2 else "src/kallsyms.bin"
-    table = load_symbols(syms_path)
+    ap = argparse.ArgumentParser(description="Generate src/kallsyms.bin")
+    ap.add_argument("syms_path", nargs="?", default="kernel/syms.txt")
+    ap.add_argument("out_path", nargs="?", default="src/kallsyms.bin")
+    ap.add_argument("--ko", action="append", default=[], help="add strong undefined symbols of an LKM")
+    ap.add_argument("--symbols", action="append", default=[], help="add symbol names from a text file")
+    ap.add_argument("--all", action="store_true", help="embed every symbol from syms_path")
+    args = ap.parse_args()
+
+    table = load_symbols(args.syms_path)
+    if args.all:
+        selected = set(table)
+    else:
+        selected = set()
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        default_list = os.path.join(script_dir, "ksu_syms.txt")
+        if os.path.exists(default_list):
+            selected |= load_name_list(default_list)
+        for p in args.symbols:
+            selected |= load_name_list(p)
+        for p in args.ko:
+            selected |= load_ko_undef(p)
+        missing = sorted(n for n in selected if n not in table)
+        if missing:
+            raise SystemExit(
+                "symbols missing from target syms: " + ", ".join(missing[:10])
+                + (f" (+{len(missing) - 10} more)" if len(missing) > 10 else "")
+            )
+
     entries = []
     seen_hash = {}
-    for name, (addr, _typ) in table.items():
+    for name in sorted(selected):
+        addr, _typ = table[name]
         off = addr - KERNEL_BASE
         if not (0 <= off < (1 << 32)):
             raise SystemExit(f"symbol out of 32-bit base range: {name} {addr:#x}")
@@ -72,12 +171,12 @@ def main():
         seen_hash[h] = name
         entries.append((h, off))
     entries.sort()
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    with open(out_path, "wb") as f:
+    os.makedirs(os.path.dirname(args.out_path) or ".", exist_ok=True)
+    with open(args.out_path, "wb") as f:
         f.write(HEADER.pack(MAGIC, VERSION, len(entries), KERNEL_BASE))
         f.write(b"".join(struct.pack("<Q", h) for h, _ in entries))
         f.write(b"".join(struct.pack("<I", off) for _, off in entries))
-    print(f"kallsyms: {len(entries)} symbols -> {out_path} ({os.path.getsize(out_path)} bytes)")
+    print(f"kallsyms: {len(entries)} symbols -> {args.out_path} ({os.path.getsize(args.out_path)} bytes)")
 
 
 if __name__ == "__main__":

@@ -1,4 +1,10 @@
-//! Compact target-kernel symbol lookup used by the generic LKM loader.
+//! Compact curated target-kernel symbol lookup used by the generic LKM loader.
+//!
+//! Only the symbols imported by supported KernelSU LKMs (plus lookup tests)
+//! are embedded (`tools/ksu_syms.txt` -> `kallsyms.bin`, ~268 entries / ~3 KB)
+//! instead of the full 139,832-symbol map (~1.7 MB).  Regenerate for another
+//! LKM with `tools/gen_kallsyms.py --ko <module.ko>` or `--all` for the full
+//! kernel kallsyms map.
 
 const std = @import("std");
 
@@ -46,10 +52,13 @@ pub fn lookup(name: []const u8) ?u64 {
     return null;
 }
 
-test "kallsyms table has 139832 symbols and known addresses" {
-    try std.testing.expectEqual(@as(usize, 139832), count);
+test "curated kallsyms table stays small and resolves known target addresses" {
+    // Guard against accidentally re-embedding the full 139,832-symbol map.
+    try std.testing.expect(count >= 250 and count <= 4096);
     try std.testing.expectEqual(@as(u64, 0xffffffc080000000), lookup("_text").?);
     try std.testing.expectEqual(@as(u64, 0xffffffc08023a290), lookup("sock_rfree").?);
     try std.testing.expectEqual(@as(u64, 0xffffffc082969630), lookup("selinux_state").?);
+    try std.testing.expect(lookup("prepare_creds") != null);
+    try std.testing.expect(lookup("__arm64_sys_close") != null);
     try std.testing.expect(lookup("definitely_not_a_kernel_symbol") == null);
 }
