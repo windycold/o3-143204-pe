@@ -138,6 +138,13 @@ pub fn cleanupTrace() void {
     _ = sys.writeFile(TR ++ "/tracing_on", "0") catch {};
     _ = sys.writeFile(TR ++ "/events/irq/enable", "0") catch {};
     for ([_][]const u8{ "cc", "sbr", "kf", "shr", "kfr", "pcr", "pco", "mb" }) |e| {
+        // Also disable each event individually: setup may have enabled events
+        // through per-event files, and deleting an enabled probe fails EBUSY.
+        var pbuf: [96]u8 = undefined;
+        if (std.fmt.bufPrint(pbuf[0 .. pbuf.len - 1], TR ++ "/events/irq/{s}/enable", .{e})) |p| {
+            pbuf[p.len] = 0;
+            _ = sys.writeFile(@ptrCast(&pbuf), "0") catch {};
+        } else |_| {}
         var buf: [64]u8 = undefined;
         const line = std.fmt.bufPrint(&buf, "-:irq/{s}\n", .{e}) catch continue;
         writeAppend(TR ++ "/kprobe_events", line) catch {};

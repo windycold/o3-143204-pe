@@ -80,7 +80,7 @@ fn auxThread(_: usize) callconv(.c) u8 {
     };
     s.store32(&a.ready, 1);
     while (s.load32(&a.phase) == 0) {
-        s.futexWait(&a.phase, 0);
+        s.futexWaitInfinite(&a.phase, 0);
     }
     if (s.load32(&a.phase) == 2) {
         s.store32(&a.b_done, 1);
@@ -96,14 +96,15 @@ fn auxThread(_: usize) callconv(.c) u8 {
         _ = s.recvfrom(a.rx, &byte, s.MSG_PEEK | s.MSG_DONTWAIT) catch {};
     }
     s.store32(&a.b_done, 1);
-    while (s.load32(&a.release) == 0) s.futexWait(&a.release, 0);
+    while (s.load32(&a.release) == 0) s.futexWaitInfinite(&a.release, 0);
     return 0;
 }
 
-/// Wake the aux thread out of whichever phase it is in, join it, and close
-/// both aux sockets.  Only valid when no dangling state exists yet (gate
-/// miss); after the gate the aux pair must stay alive.
-fn stopAux() void {
+/// Wake the aux thread out of whichever phase it is in and join it, WITHOUT
+/// closing its sockets.  Used when a post-gate fatal path returns before the
+/// normal release/join: the aux fds are hazardous and must stay open, but the
+/// thread must not linger after quarantine (joining also frees its stack).
+fn stopAuxThreadKeepFds() void {
     s.store32(&g_aux.phase, 2);
     s.store32(&g_aux.release, 1);
     s.futexWake(&g_aux.phase);
@@ -112,6 +113,13 @@ fn stopAux() void {
         s.join(t, AUX_JOIN_TIMEOUT_MS) catch {};
         g_aux_thread = null;
     }
+}
+
+/// Wake the aux thread out of whichever phase it is in, join it, and close
+/// both aux sockets.  Only valid when no dangling state exists yet (gate
+/// miss); after the gate the aux pair must stay alive.
+fn stopAux() void {
+    stopAuxThreadKeepFds();
     if (g_aux.tx >= 0) {
         sys.close(g_aux.tx);
         g_aux.tx = -1;
@@ -252,6 +260,10 @@ pub fn runLeakStage(slot: u32, delay_us: u32, filter: []const net.SockFilter, ol
         return .miss;
     };
     g_aux_thread = aux_th;
+    // Every return path must reap the aux thread.  Pre-gate misses go through
+    // stopAux(); post-gate fatals skip the normal join below, so this defer
+    // wakes/joins the thread but leaves the hazardous aux fds open.
+    defer stopAuxThreadKeepFds();
     if (!waitWord(&g_aux.ready, 2000) or g_aux.err != null) {
         stopAux();
         return .miss;
