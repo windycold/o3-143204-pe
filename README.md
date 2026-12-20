@@ -39,7 +39,7 @@ Swap the LKM without rebuilding: put a supported KernelSU or derivative
 (e.g. KernelSU-Next / SukiSU) `.ko` built for this KMI at
 `/data/local/tmp/ksu.ko`.  The loader resolves every undefined symbol of that
 particular module by name against a small curated kernel symbol table
-(`src/kallsyms.bin`: ~268 symbols / ~3 KB covering the imports of the known
+(`src/kallsyms.bin`: ~271 symbols / ~3 KB covering the imports of the known
 KernelSU variants, instead of embedding the full 139,832-symbol ~1.7 MB map)
 and rebinds it to `link_addr + slide`.  For a module importing other symbols,
 regenerate the table without rebuilding code:
@@ -80,7 +80,7 @@ src/
   xr_root.zig     guard sockets + UHID spray + write primitives
   ksu.zig         generic LKM symbol rebinding + finit_module
   kallsyms.zig    compact FNV-1a lookup over the curated symbol table
-  kallsyms.bin    curated ~268-symbol map (~3 KB; not the full 1.7 MB map)
+  kallsyms.bin    curated ~271-symbol map (~3 KB; not the full 1.7 MB map)
   log.zig         fsync-per-line logging
   xr_test.zig / ksu_test.zig   host unit tests
 build.zig         build script (artifact zig-out/bin/o3pe)

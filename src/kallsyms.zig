@@ -1,7 +1,7 @@
 //! Compact curated target-kernel symbol lookup used by the generic LKM loader.
 //!
 //! Only the symbols imported by supported KernelSU LKMs (plus lookup tests)
-//! are embedded (`tools/ksu_syms.txt` -> `kallsyms.bin`, ~268 entries / ~3 KB)
+//! are embedded (`tools/ksu_syms.txt` -> `kallsyms.bin`, ~271 entries / ~3 KB)
 //! instead of the full 139,832-symbol map (~1.7 MB).  Regenerate for another
 //! LKM with `tools/gen_kallsyms.py --ko <module.ko>` or `--all` for the full
 //! kernel kallsyms map.
@@ -61,5 +61,10 @@ test "curated kallsyms table stays small and resolves known target addresses" {
     try std.testing.expectEqual(addrs.SELINUX_STATE, lookup("selinux_state").?);
     try std.testing.expect(lookup("prepare_creds") != null);
     try std.testing.expect(lookup("__arm64_sys_close") != null);
+    // Regression: all supported KernelSU variants must resolve; these three
+    // are imported by the reference kernelsu-violin.ko build.
+    try std.testing.expect(lookup("anon_inode_getfd") != null);
+    try std.testing.expect(lookup("fsnotify_destroy_group") != null);
+    try std.testing.expect(lookup("mutex_trylock") != null);
     try std.testing.expect(lookup("definitely_not_a_kernel_symbol") == null);
 }

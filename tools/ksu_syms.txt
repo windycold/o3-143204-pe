@@ -1,9 +1,9 @@
 # Symbol allow-list for src/kallsyms.zig (generated into src/kallsyms.bin).
-# Union of strong undefined symbols imported by the supported KernelSU LKM
-# variants (official kernelsu / KernelSU-Next / 7kimisu / nova / fina) plus
-# the symbols used by the exploit's unit tests.
+# Union of strong undefined symbols imported by all supported KernelSU LKM
+# variants (official kernelsu / KernelSU-Next / 7kimisu / nova / fina, including
+# the reference 143204 app modules) plus the symbols used by unit tests.
 # Regenerate the embedded table with:
-#   tools/gen_kallsyms.py                  # this list (~268 symbols, ~3 KB blob)
+#   tools/gen_kallsyms.py                  # this list (271 symbols, ~3 KB blob)
 #   tools/gen_kallsyms.py --ko your.ko     # add symbols from another variant
 #   tools/gen_kallsyms.py --all            # full 139,832-symbol table
 ___ratelimit
@@ -62,6 +62,7 @@ abort_creds
 alloc_uid
 alt_cb_patch_nops
 anon_inode_create_getfile
+anon_inode_getfd
 anon_inode_getfile
 arm64_use_ng_mappings
 audit_log_end
@@ -126,6 +127,7 @@ free_pids
 free_uid
 fsnotify_add_mark
 fsnotify_alloc_group
+fsnotify_destroy_group
 fsnotify_destroy_mark
 fsnotify_init_mark
 fsnotify_put_group
@@ -187,6 +189,7 @@ mntns_operations
 module_put
 mutex_lock
 mutex_lock_interruptible
+mutex_trylock
 mutex_unlock
 noop_llseek
 ns_get_path

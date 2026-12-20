@@ -5,7 +5,7 @@ The exploit's own addresses are hard-coded in target/profile files.  The only
 runtime symbol lookup is rebinding the undefined symbols of the KernelSU LKM
 (`ksu.zig`), so embedding the whole 139,832-entry kernel kallsyms map (~1.7 MB
 blob) is unnecessary.  By default this script embeds only a small curated
-allow-list (`tools/ksu_syms.txt`, ~268 symbols / ~3.2 KB blob) covering the
+allow-list (`tools/ksu_syms.txt`, ~271 symbols / ~3.2 KB blob) covering the
 symbols imported by the supported KernelSU LKM variants plus the lookup tests.
 
 `kernel/syms.txt` is the full kernel symbol dump (link-time addresses).  The
