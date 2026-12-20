@@ -28,6 +28,15 @@ adb push assets/ksu.ko /data/local/tmp/ksu.ko
 adb shell "chmod 755 /data/local/tmp/o3pe && cd /data/local/tmp && ./o3pe"
 ```
 
+The credential-capture fork keeps the parent parked in `wait4` while the
+child is the long-lived worker, so `adb shell` (and any log pipe/`tee`) stays
+attached for the whole run.  A leak-stage `[race] gate miss ...` line is a
+normal single-attempt miss: the retry prints `[*] leak stage 1 ...` with the
+next delay instead of the command exiting with `code=0` and truncating the
+log.  The leak delay sweep tries shorter delays first (`20,18,16,14` us) then
+longer ones (`22,24,26,28` us), because an `inflight=false` miss means the old
+peer finished before Q sampled and needs an earlier morph/Q start.
+
 Optional single argument stops after a phase for bring-up:
 
 ```bash
@@ -41,15 +50,33 @@ resolves every undefined symbol of that particular module by name against a
 compact kernel symbol table (`src/kallsyms.bin`: ~9,526 symbols / ~114 KB)
 that contains all exported target-kernel symbols (`__ksymtab_*`), the exact
 469-symbol table used by the 9romax target (exp61821s gc3cd730ba182, including
-KernelSU's non-exported internals), and the 7spro reference KernelSU variant
-imports.  It rebinds each symbol to `link_addr + slide` (`SHN_ABS`).  This
-avoids embedding the full 139,832-symbol ~1.7 MB map.  For a module importing
-other non-exported symbols regenerate the table without rebuilding code:
+KernelSU's non-exported internals), all 247 imports of the currently used
+9romax LKM, and the 7spro reference KernelSU variant imports.  It rebinds
+each symbol to `link_addr + slide` (`SHN_ABS`).  This avoids embedding the
+full 139,832-symbol ~1.7 MB map.  For a module importing other non-exported
+symbols regenerate the table without rebuilding code:
 `python3 tools/gen_kallsyms.py --ko /path/ksu.ko` (or `--no-exports` to shrink
 to the allow-list only, `--all` for every kernel symbol).  An unsupported
 strong import fails with `KSU_SYMS missing=... first=...`.
-Note: reference APKs from the 7spro build bundle modules whose vermagic /
-imports do not match 9romax; use the 9romax `ksu.ko`.
+
+The module currently used on the target is
+`android17-6.18-kg5_kernelsu.ko` (510,672 bytes, sha256
+`7d40113e8b0da3807d2c7530c64b77b3ea7d0ab8db460c65fbf35edbf59fa94b`), with
+247 strong imports and 0 weak.  Check any module in advance with:
+
+```bash
+python3 tools/verify_ko.py /path/to/ksu.ko
+# strong undefined: 247  resolved: 247  missing: 0
+```
+
+The `6.18.32-4k-...` vermagic release prefix of that module differs from the
+target `6.18.21-android17-5-...` release, but this is not a blocker: the
+module has an empty `__versions` section and the target enables
+`CONFIG_MODVERSIONS`, so the kernel compares only the
+` SMP preempt mod_unload modversions aarch64` suffix, warns once per missing
+CRC and continues; the loader rebinds all imports to `SHN_ABS` before
+`finit_module`.  Expected success: `KSU_INPROC_FINIT ok bound=247 missing=0
+size=510672` and `ROOT_PROOF ... kernelsu_live=true`.
 
 Kernel symbol addresses are not hand-edited: they are generated into
 `src/kernel_addrs.zig` from `kernel/syms.txt` + `tools/kernel_addrs.txt`
@@ -85,7 +112,8 @@ src/
   xr_root.zig     guard sockets + UHID spray + write primitives
   ksu.zig         generic LKM symbol rebinding + finit_module
   kallsyms.zig    compact FNV-1a lookup over the target symbol table
-  kallsyms.bin    ~9,526-symbol map (~114 KB; exports + 469 9romax + variants)
+  kallsyms.bin    ~9,526-symbol map (~114 KB; exports + 469 9romax + LKM imports + variants)
+  ksu_ko_imports.zig  247 strong imports of the current 9romax LKM (test fixture)
   log.zig         fsync-per-line logging
   xr_test.zig / ksu_test.zig   host unit tests
 build.zig         build script (artifact zig-out/bin/o3pe)
@@ -94,6 +122,7 @@ tools/
   kernel_addrs.txt     manifest: Zig constant <TAB> kernel symbol <TAB> doc
   gen_kallsyms.py      builds src/kallsyms.bin from kernel/syms.txt + tools/ksu_syms.txt
   ksu_syms.txt         allow-list of symbols imported by supported KSU variants
+  verify_ko.py         checks an LKM against src/kallsyms.bin (missing count)
 ```
 
 ## Kernel upgrade
@@ -163,8 +192,10 @@ zig build test && zig build -Drelease=true
   reset.
 - Fatal signals (`HUP/INT/QUIT/TERM/PIPE/USR1/USR2/ALRM`) are ignored from
   startup.
-- Gate misses before morph clean up and allow the next stage; an exhausted
-  phase quarantines.
+- Pre-morph setup misses clean up and allow the next stage.  A post-morph
+  gate miss keeps the victim/Q descriptors open (never closes them) and
+  advances to the next stage; batches are capped at 8 stages, then quarantine.
+  An exhausted leak phase with `hazard_retained` quarantines (`success=0`).
 - Rebooting a boot that still holds hazard fds may itself panic on shutdown
   (`boot_reason=kernel_panic,...`); reboot again to continue.
 - Logging fsyncs every line and the `/data/local/tmp` directory at startup so

@@ -2,6 +2,9 @@
 # Union of:
 #   * the 469-symbol table shipped by the 9romax target (exp61821s / lhasa
 #     1.68, gc3cd730ba182 table; includes non-exported KernelSU internals),
+#   * all 247 strong undefined symbols of the currently used 9romax LKM
+#     android17-6.18-kg5_kernelsu.ko
+#     (sha256 7d40113e8b0da3807d2c7530c64b77b3ea7d0ab8db460c65fbf35edbf59fa94b),
 #   * strong undefined symbols of the 7spro reference KernelSU variants
 #     (kernelsu / KernelSU-Next / 7kimisu / nova / fina), and
 #   * symbols used by the host unit tests.
@@ -68,6 +71,7 @@ __tracepoint_mmap_lock_start_locking
 __tracepoint_sched_process_fork
 __tracepoint_sched_process_free
 __tracepoint_sys_enter
+__tracepoint_sys_exit
 __wake_up
 __warn_printk
 __xa_alloc

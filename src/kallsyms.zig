@@ -1,7 +1,8 @@
 //! Compact target-kernel symbol lookup used by the generic LKM loader.
 //!
 //! Embeds every exported kernel symbol (`__ksymtab_*`) plus the 469-symbol
-//! 9romax target table (exp61821s gc3cd730ba182), the 7spro reference
+//! 9romax target table (exp61821s gc3cd730ba182), all imports of the current
+//! 9romax LKM (`android17-6.18-kg5_kernelsu.ko`), the 7spro reference
 //! KernelSU variant imports and test symbols (`tools/ksu_syms.txt`):
 //! ~9,526 entries / ~114 KB instead of the full 139,832-symbol map (~1.7 MB).
 //! Regenerate with `tools/gen_kallsyms.py` (or `--no-exports` for a ~6 KB
@@ -75,5 +76,10 @@ test "curated kallsyms table stays small and resolves known target addresses" {
     try std.testing.expect(lookup("access_process_vm") != null);
     try std.testing.expect(lookup("backing_file_mmap") != null);
     try std.testing.expect(lookup("__tracepoint_sys_enter") != null);
+    // Every strong import of the currently used 9romax LKM must resolve, so
+    // the loader reports `KSU_INPROC_FINIT ok bound=247 missing=0`.
+    for (@import("ksu_ko_imports.zig").names) |name| {
+        try std.testing.expect(lookup(name) != null);
+    }
     try std.testing.expect(lookup("definitely_not_a_kernel_symbol") == null);
 }

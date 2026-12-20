@@ -8,8 +8,10 @@
 //! to a memfd and loaded with `finit_module`.
 //!
 //! The embedded map covers every exported target-kernel symbol plus the
-//! 469-symbol 9romax target table and the 7spro reference KernelSU variants
-//! (`tools/ksu_syms.txt`, ~114 KB blob).  For a new LKM run
+//! 469-symbol 9romax target table, all 247 imports of the current 9romax
+//! LKM (`android17-6.18-kg5_kernelsu.ko`) and the 7spro reference variants
+//! (`tools/ksu_syms.txt`, ~114 KB blob).  Check coverage with
+//! `tools/verify_ko.py <module.ko>`; for a new LKM run
 //! `tools/gen_kallsyms.py --ko <module.ko>` to regenerate `kallsyms.bin`
 //! (`--no-exports` gives a ~6 KB allow-list build; `--all` embeds every
 //! kernel symbol when unrestricted compatibility is needed).

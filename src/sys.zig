@@ -61,6 +61,12 @@ pub fn fork() SysError!i32 {
     return @intCast(try errno.check(r));
 }
 
+/// `wait4(pid, status, options, NULL)`.
+pub fn wait4(pid: i32, status: *i32, options: u32) SysError!i32 {
+    const r = try errno.check(linux.syscall4(.wait4, @as(u32, @bitCast(pid)), @intFromPtr(status), options, 0));
+    return @intCast(r);
+}
+
 pub fn pipe2(flags: u32) SysError![2]i32 {
     var fds: [2]i32 = undefined;
     _ = try errno.check(linux.syscall2(.pipe2, @intFromPtr(&fds), flags));

