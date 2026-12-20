@@ -3,15 +3,16 @@
 //! The kernel's own module loader would need a matching vermagic/CRC/signature
 //! and only resolves exported symbols.  Instead, every non-weak `SHN_UNDEF`
 //! symbol in the module's `.symtab` is looked up by name in the target
-//! curated target-kernel symbol map (`kallsyms.lookup`) and rebound to `SHN_ABS` with
+//! compact target-kernel symbol map (`kallsyms.lookup`) and rebound to `SHN_ABS` with
 //! its runtime address (`link_addr + slide`).  The patched image is written
 //! to a memfd and loaded with `finit_module`.
 //!
-//! The embedded map is curated to the imports of the supported KernelSU LKM
-//! variants (`tools/ksu_syms.txt`, ~3 KB blob).  For a new LKM run
+//! The embedded map covers every exported target-kernel symbol plus the
+//! 469-symbol 9romax target table and the 7spro reference KernelSU variants
+//! (`tools/ksu_syms.txt`, ~114 KB blob).  For a new LKM run
 //! `tools/gen_kallsyms.py --ko <module.ko>` to regenerate `kallsyms.bin`
-//! (`--all` embeds the full kernel map when unrestricted compatibility is
-//! needed).
+//! (`--no-exports` gives a ~6 KB allow-list build; `--all` embeds every
+//! kernel symbol when unrestricted compatibility is needed).
 
 const std = @import("std");
 const sys = @import("sys.zig");

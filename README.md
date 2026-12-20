@@ -35,16 +35,21 @@ Optional single argument stops after a phase for bring-up:
 ./o3pe help
 ```
 
-Swap the LKM without rebuilding: put a supported KernelSU or derivative
-(e.g. KernelSU-Next / SukiSU) `.ko` built for this KMI at
-`/data/local/tmp/ksu.ko`.  The loader resolves every undefined symbol of that
-particular module by name against a small curated kernel symbol table
-(`src/kallsyms.bin`: ~271 symbols / ~3 KB covering the imports of the known
-KernelSU variants, instead of embedding the full 139,832-symbol ~1.7 MB map)
-and rebinds it to `link_addr + slide`.  For a module importing other symbols,
-regenerate the table without rebuilding code:
-`python3 tools/gen_kallsyms.py --ko /path/ksu.ko` (or `--all` for the full
-map).  An unsupported strong import fails with `KSU_SYMS missing=... first=...`.
+Swap the LKM without rebuilding: put a 9romax-compatible KernelSU or
+derivative `.ko` built for this KMI at `/data/local/tmp/ksu.ko`.  The loader
+resolves every undefined symbol of that particular module by name against a
+compact kernel symbol table (`src/kallsyms.bin`: ~9,526 symbols / ~114 KB)
+that contains all exported target-kernel symbols (`__ksymtab_*`), the exact
+469-symbol table used by the 9romax target (exp61821s gc3cd730ba182, including
+KernelSU's non-exported internals), and the 7spro reference KernelSU variant
+imports.  It rebinds each symbol to `link_addr + slide` (`SHN_ABS`).  This
+avoids embedding the full 139,832-symbol ~1.7 MB map.  For a module importing
+other non-exported symbols regenerate the table without rebuilding code:
+`python3 tools/gen_kallsyms.py --ko /path/ksu.ko` (or `--no-exports` to shrink
+to the allow-list only, `--all` for every kernel symbol).  An unsupported
+strong import fails with `KSU_SYMS missing=... first=...`.
+Note: reference APKs from the 7spro build bundle modules whose vermagic /
+imports do not match 9romax; use the 9romax `ksu.ko`.
 
 Kernel symbol addresses are not hand-edited: they are generated into
 `src/kernel_addrs.zig` from `kernel/syms.txt` + `tools/kernel_addrs.txt`
@@ -79,8 +84,8 @@ src/
   xr_leak.zig     pipe_buffer reclaim -> KASLR slide
   xr_root.zig     guard sockets + UHID spray + write primitives
   ksu.zig         generic LKM symbol rebinding + finit_module
-  kallsyms.zig    compact FNV-1a lookup over the curated symbol table
-  kallsyms.bin    curated ~271-symbol map (~3 KB; not the full 1.7 MB map)
+  kallsyms.zig    compact FNV-1a lookup over the target symbol table
+  kallsyms.bin    ~9,526-symbol map (~114 KB; exports + 469 9romax + variants)
   log.zig         fsync-per-line logging
   xr_test.zig / ksu_test.zig   host unit tests
 build.zig         build script (artifact zig-out/bin/o3pe)
@@ -139,7 +144,7 @@ zig build test && zig build -Drelease=true
      LKM load (skipped if KernelSU is already live) to keep the globally
      permissive window as short as possible.
 4. **LKM**: `.symtab` undefined symbols of `/data/local/tmp/ksu.ko` are looked
-   up in the curated `kallsyms.bin` and rebound to `SHN_ABS` (`addr + slide`) → memfd →
+   up in `kallsyms.bin` and rebound to `SHN_ABS` (`addr + slide`) → memfd →
    `finit_module`; `EEXIST` counts as success (already live).  Works with any
    LKM whose imported symbols exist in the target kernel.  Right after the
    load attempt (success, `EEXIST`, or failure) `/sys/fs/selinux/enforce` is

@@ -3,10 +3,12 @@
 
 The exploit's own addresses are hard-coded in target/profile files.  The only
 runtime symbol lookup is rebinding the undefined symbols of the KernelSU LKM
-(`ksu.zig`), so embedding the whole 139,832-entry kernel kallsyms map (~1.7 MB
-blob) is unnecessary.  By default this script embeds only a small curated
-allow-list (`tools/ksu_syms.txt`, ~271 symbols / ~3.2 KB blob) covering the
-symbols imported by the supported KernelSU LKM variants plus the lookup tests.
+(`ksu.zig`).  By default this script embeds every exported target-kernel
+symbol (parsed from `__ksymtab_*`) plus a curated allow-list
+(`tools/ksu_syms.txt`: the 469-symbol table of the 9romax target build
+gc3cd730ba182 from exp61821s, the 7spro reference KernelSU variants, and the
+lookup tests) — ~9,526 symbols / ~114 KB instead of the full 139,832-entry
+~1.7 MB map.  `--no-exports` restricts to the allow-list only.
 
 `kernel/syms.txt` is the full kernel symbol dump (link-time addresses).  The
 link base is read from its `_text` entry, so a kernel rebuilt at another base
@@ -19,7 +21,8 @@ Blob layout (little endian):
   offsets: count * u32  (addr - base, same order as hashes)
 
 Usage:
-  gen_kallsyms.py [syms.txt] [out.bin]            # curated allow-list (default)
+  gen_kallsyms.py [syms.txt] [out.bin]            # allow-list + all exports (default)
+  gen_kallsyms.py --no-exports                    # allow-list only
   gen_kallsyms.py --ko assets/ksu.ko              # also include symbols from a .ko
   gen_kallsyms.py --symbols extra_names.txt       # also include a name list
   gen_kallsyms.py --all                           # embed the full kallsyms map
@@ -75,6 +78,17 @@ def kernel_base_from(table):
     if base & 0x1FFFFF:
         raise SystemExit(f"_text {base:#x} is not 2 MiB aligned; unexpected kernel image base")
     return base
+
+
+def load_exports(table):
+    """Names exported by the kernel (`__ksymtab_<name>` markers in syms)."""
+    out = set()
+    for n in table:
+        if n.startswith("__ksymtab_") and not n.startswith("__ksymtab_strings"):
+            sym = n[len("__ksymtab_"):]
+            if sym in table:
+                out.add(sym)
+    return out
 
 
 def load_name_list(path: str):
@@ -145,6 +159,7 @@ def main():
     ap.add_argument("out_path", nargs="?", default="src/kallsyms.bin")
     ap.add_argument("--ko", action="append", default=[], help="add strong undefined symbols of an LKM")
     ap.add_argument("--symbols", action="append", default=[], help="add symbol names from a text file")
+    ap.add_argument("--no-exports", action="store_true", help="do not include __ksymtab_* exports")
     ap.add_argument("--all", action="store_true", help="embed every symbol from syms_path")
     args = ap.parse_args()
 
@@ -154,6 +169,8 @@ def main():
         selected = set(table)
     else:
         selected = set()
+        if not args.no_exports:
+            selected |= load_exports(table)
         script_dir = os.path.dirname(os.path.abspath(__file__))
         default_list = os.path.join(script_dir, "ksu_syms.txt")
         if os.path.exists(default_list):

@@ -1,10 +1,12 @@
-//! Compact curated target-kernel symbol lookup used by the generic LKM loader.
+//! Compact target-kernel symbol lookup used by the generic LKM loader.
 //!
-//! Only the symbols imported by supported KernelSU LKMs (plus lookup tests)
-//! are embedded (`tools/ksu_syms.txt` -> `kallsyms.bin`, ~271 entries / ~3 KB)
-//! instead of the full 139,832-symbol map (~1.7 MB).  Regenerate for another
-//! LKM with `tools/gen_kallsyms.py --ko <module.ko>` or `--all` for the full
-//! kernel kallsyms map.
+//! Embeds every exported kernel symbol (`__ksymtab_*`) plus the 469-symbol
+//! 9romax target table (exp61821s gc3cd730ba182), the 7spro reference
+//! KernelSU variant imports and test symbols (`tools/ksu_syms.txt`):
+//! ~9,526 entries / ~114 KB instead of the full 139,832-symbol map (~1.7 MB).
+//! Regenerate with `tools/gen_kallsyms.py` (or `--no-exports` for a ~6 KB
+//! allow-list build, `--ko <module.ko>` for another LKM, `--all` for the
+//! complete kernel kallsyms map).
 
 const std = @import("std");
 const addrs = @import("kernel_addrs.zig");
@@ -55,7 +57,7 @@ pub fn lookup(name: []const u8) ?u64 {
 
 test "curated kallsyms table stays small and resolves known target addresses" {
     // Guard against accidentally re-embedding the full 139,832-symbol map.
-    try std.testing.expect(count >= 250 and count <= 4096);
+    try std.testing.expect(count >= 250 and count <= 20000);
     try std.testing.expectEqual(addrs.KERNEL_BASE, lookup("_text").?);
     try std.testing.expectEqual(addrs.SOCK_RFREE, lookup("sock_rfree").?);
     try std.testing.expectEqual(addrs.SELINUX_STATE, lookup("selinux_state").?);
@@ -66,5 +68,12 @@ test "curated kallsyms table stays small and resolves known target addresses" {
     try std.testing.expect(lookup("anon_inode_getfd") != null);
     try std.testing.expect(lookup("fsnotify_destroy_group") != null);
     try std.testing.expect(lookup("mutex_trylock") != null);
+    // 9romax gc3cd730ba182 469-symbol target table entries (some non-exported).
+    try std.testing.expect(lookup("_printk") != null);
+    try std.testing.expect(lookup("__alloc_skb") != null);
+    try std.testing.expect(lookup("__arch_copy_from_user") != null);
+    try std.testing.expect(lookup("access_process_vm") != null);
+    try std.testing.expect(lookup("backing_file_mmap") != null);
+    try std.testing.expect(lookup("__tracepoint_sys_enter") != null);
     try std.testing.expect(lookup("definitely_not_a_kernel_symbol") == null);
 }
