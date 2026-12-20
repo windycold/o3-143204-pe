@@ -46,6 +46,10 @@ regenerate the table without rebuilding code:
 `python3 tools/gen_kallsyms.py --ko /path/ksu.ko` (or `--all` for the full
 map).  An unsupported strong import fails with `KSU_SYMS missing=... first=...`.
 
+Kernel symbol addresses are not hand-edited: they are generated into
+`src/kernel_addrs.zig` from `kernel/syms.txt` + `tools/kernel_addrs.txt`
+(see "Kernel upgrade" below).
+
 
 ## Code conventions
 
@@ -68,7 +72,8 @@ src/
   errno.zig       errno <-> Zig error mapping
   sys.zig         raw filesystem/process syscalls (SysError!T)
   xr_sys.zig      raw socket/thread/futex/clock syscalls (SysError!T)
-  xr_profile.zig  target-kernel symbol addresses
+  kernel_addrs.zig  AUTO-GENERATED kernel symbol addresses (from kernel/syms.txt)
+  xr_profile.zig  re-exports the generated symbol addresses
   xr_net.zig      4082-insn cBPF filter, socket builders, connect/accept loops
   xr_race.zig     role-switch race + TCP_INFO gate
   xr_leak.zig     pipe_buffer reclaim -> KASLR slide
@@ -80,9 +85,38 @@ src/
   xr_test.zig / ksu_test.zig   host unit tests
 build.zig         build script (artifact zig-out/bin/o3pe)
 tools/
-  gen_kallsyms.py builds src/kallsyms.bin from kernel/syms.txt + tools/ksu_syms.txt
-  ksu_syms.txt    allow-list of symbols imported by supported KSU variants
+  gen_kernel_addrs.py  generates src/kernel_addrs.zig (symbol addresses)
+  kernel_addrs.txt     manifest: Zig constant <TAB> kernel symbol <TAB> doc
+  gen_kallsyms.py      builds src/kallsyms.bin from kernel/syms.txt + tools/ksu_syms.txt
+  ksu_syms.txt         allow-list of symbols imported by supported KSU variants
 ```
+
+## Kernel upgrade
+
+All kernel-image symbol addresses the chain uses live in the generated
+`src/kernel_addrs.zig`.  After replacing the target kernel dump:
+
+```bash
+# 1. replace kernel/syms.txt with the new System.map / kallsyms dump
+#    (replace kernel/btf.txt and kernel/kconfig too for offset review)
+python3 tools/gen_kernel_addrs.py         # regenerate src/kernel_addrs.zig
+python3 tools/gen_kallsyms.py             # regenerate src/kallsyms.bin (base follows _text)
+python3 tools/gen_kernel_addrs.py --check # optional: fail if addresses are stale
+zig build test && zig build -Drelease=true
+```
+
+- `tools/kernel_addrs.txt` maps each Zig constant to a kernel symbol and doc
+  comment.  If a new symbol is needed, add a row there and rerun the script;
+  missing or ambiguous symbols abort generation instead of emitting zero.
+- The link base is derived from `_text` (must be 2 MiB aligned), and
+  `gen_kallsyms.py` now derives the same base from `syms.txt`, so a kernel
+  rebuilt at a different base works without editing Python code.
+- `gen_kernel_addrs.py --check` exits non-zero if `src/kernel_addrs.zig` is
+  stale; the host tests also cross-check the generated constants against the
+  embedded `kallsyms.bin` table.
+- Structure offsets / heap geometry (e.g. `cred` offsets, `sk_buff` layout)
+  remain in the source files; re-verify them against the new BTF before
+  trusting a new kernel build.
 
 ## Chain
 

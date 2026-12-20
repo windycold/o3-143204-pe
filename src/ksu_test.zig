@@ -1,6 +1,7 @@
 const std = @import("std");
 const ksu = @import("ksu.zig");
 const kallsyms = @import("kallsyms.zig");
+const addrs = @import("kernel_addrs.zig");
 
 fn w16(b: []u8, o: usize, v: u16) void {
     std.mem.writeInt(u16, b[o..][0..2], v, .little);
@@ -87,7 +88,7 @@ test "patchSyms rebinds kernel symbols from the curated kallsyms map" {
     try std.testing.expectEqual(@as(u16, 0xfff1), std.mem.readInt(u16, buf[f.s1 + 6 ..][0..2], .little));
     const want1 = kallsyms.lookup("sock_rfree").? + slide;
     try std.testing.expectEqual(want1, std.mem.readInt(u64, buf[f.s1 + 8 ..][0..8], .little));
-    try std.testing.expectEqual(@as(u64, 0xffffffc08023a290 + slide), want1);
+    try std.testing.expectEqual(addrs.SOCK_RFREE + slide, want1);
     const want2 = kallsyms.lookup("prepare_creds").? + slide;
     try std.testing.expectEqual(want2, std.mem.readInt(u64, buf[f.s2 + 8 ..][0..8], .little));
     // weak undefined symbol stays SHN_UNDEF for the kernel resolver

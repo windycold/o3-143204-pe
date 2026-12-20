@@ -7,6 +7,7 @@
 //! kernel kallsyms map.
 
 const std = @import("std");
+const addrs = @import("kernel_addrs.zig");
 
 const blob = @embedFile("kallsyms.bin");
 const header_len = 20;
@@ -55,9 +56,9 @@ pub fn lookup(name: []const u8) ?u64 {
 test "curated kallsyms table stays small and resolves known target addresses" {
     // Guard against accidentally re-embedding the full 139,832-symbol map.
     try std.testing.expect(count >= 250 and count <= 4096);
-    try std.testing.expectEqual(@as(u64, 0xffffffc080000000), lookup("_text").?);
-    try std.testing.expectEqual(@as(u64, 0xffffffc08023a290), lookup("sock_rfree").?);
-    try std.testing.expectEqual(@as(u64, 0xffffffc082969630), lookup("selinux_state").?);
+    try std.testing.expectEqual(addrs.KERNEL_BASE, lookup("_text").?);
+    try std.testing.expectEqual(addrs.SOCK_RFREE, lookup("sock_rfree").?);
+    try std.testing.expectEqual(addrs.SELINUX_STATE, lookup("selinux_state").?);
     try std.testing.expect(lookup("prepare_creds") != null);
     try std.testing.expect(lookup("__arm64_sys_close") != null);
     try std.testing.expect(lookup("definitely_not_a_kernel_symbol") == null);

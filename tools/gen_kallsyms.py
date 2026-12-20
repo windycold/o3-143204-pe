@@ -8,9 +8,10 @@ blob) is unnecessary.  By default this script embeds only a small curated
 allow-list (`tools/ksu_syms.txt`, ~268 symbols / ~3.2 KB blob) covering the
 symbols imported by the supported KernelSU LKM variants plus the lookup tests.
 
-`kernel/syms.txt` is the full kernel symbol dump (link-time addresses, base
-KERNEL_BASE).  Each selected name becomes a sorted FNV-1a-64 hash + 32-bit
-base offset entry.
+`kernel/syms.txt` is the full kernel symbol dump (link-time addresses).  The
+link base is read from its `_text` entry, so a kernel rebuilt at another base
+works without editing this script.  Each selected name becomes a sorted
+FNV-1a-64 hash + 32-bit base offset entry.
 
 Blob layout (little endian):
   header:  magic "O3KL" (4), version u32 = 1, count u32, base u64  (20 bytes)
@@ -32,7 +33,6 @@ import sys
 
 MAGIC = b"O3KL"
 VERSION = 1
-KERNEL_BASE = 0xFFFFFFC080000000
 HEADER = struct.Struct("<4sIIQ")
 FNV_OFFSET = 0xCBF29CE484222325
 FNV_PRIME = 0x100000001B3
@@ -65,6 +65,16 @@ def load_symbols(path: str):
             if old is None or (old[1].islower() and not typ.islower()):
                 table[name] = (addr, typ)
     return table
+
+
+def kernel_base_from(table):
+    """Link base is `_text`; require the usual 2 MiB arm64 image alignment."""
+    if "_text" not in table:
+        raise SystemExit("symbol '_text' not found in syms (needed for KERNEL_BASE)")
+    base = table["_text"][0]
+    if base & 0x1FFFFF:
+        raise SystemExit(f"_text {base:#x} is not 2 MiB aligned; unexpected kernel image base")
+    return base
 
 
 def load_name_list(path: str):
@@ -139,6 +149,7 @@ def main():
     args = ap.parse_args()
 
     table = load_symbols(args.syms_path)
+    kernel_base = kernel_base_from(table)
     if args.all:
         selected = set(table)
     else:
@@ -162,9 +173,9 @@ def main():
     seen_hash = {}
     for name in sorted(selected):
         addr, _typ = table[name]
-        off = addr - KERNEL_BASE
+        off = addr - kernel_base
         if not (0 <= off < (1 << 32)):
-            raise SystemExit(f"symbol out of 32-bit base range: {name} {addr:#x}")
+            raise SystemExit(f"symbol out of 32-bit base range: {name} {addr:#x} (base {kernel_base:#x})")
         h = fnv1a64(name)
         if h in seen_hash:
             raise SystemExit(f"FNV-1a collision: {name} vs {seen_hash[h]}")
@@ -173,7 +184,7 @@ def main():
     entries.sort()
     os.makedirs(os.path.dirname(args.out_path) or ".", exist_ok=True)
     with open(args.out_path, "wb") as f:
-        f.write(HEADER.pack(MAGIC, VERSION, len(entries), KERNEL_BASE))
+        f.write(HEADER.pack(MAGIC, VERSION, len(entries), kernel_base))
         f.write(b"".join(struct.pack("<Q", h) for h, _ in entries))
         f.write(b"".join(struct.pack("<I", off) for _, off in entries))
     print(f"kallsyms: {len(entries)} symbols -> {args.out_path} ({os.path.getsize(args.out_path)} bytes)")

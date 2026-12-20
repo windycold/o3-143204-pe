@@ -1,0 +1,7 @@
+# Zig constant	kernel symbol	generated doc comment
+# Regenerate src/kernel_addrs.zig with: python3 tools/gen_kernel_addrs.py
+KERNEL_BASE	_text	Link-time kernel image base (`_text`); add the runtime KASLR slide.
+ANON_PIPE_BUF_OPS	anon_pipe_buf_ops	`.data` `anon_pipe_buf_ops`; `pipe_buffer[2].ops` leaks this + KASLR slide.
+SOCK_RFREE	sock_rfree	`sock_rfree()` used for the cap_effective / module_blacklist writes.
+SOCK_WFREE_CLR	__sock_wfree	`__sock_wfree()` used for the SELinux enforcing write.
+SELINUX_STATE	selinux_state	`struct selinux_state`; `.enforcing` sits at `selinux_state - 0x17c` (sk_wmem_alloc trick).
