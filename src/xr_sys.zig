@@ -193,6 +193,12 @@ pub fn futexWake(word: *u32) void {
     _ = linux.syscall6(.futex, @intFromPtr(word), 129, 0x7fffffff, 0, 0, 0);
 }
 
+/// Block until `word` changes (no timeout: no periodic timer wakeups).
+/// May return early on EINTR/EAGAIN; callers loop.
+pub fn futexWaitInfinite(word: *u32, expected: u32) void {
+    _ = linux.syscall6(.futex, @intFromPtr(word), 128, expected, 0, 0, 0);
+}
+
 // ---- threads -------------------------------------------------------------
 
 pub const CLONE_VM: u32 = 0x100;

@@ -129,6 +129,23 @@ pub fn stopTrace() void {
     _ = sys.writeFile(TR ++ "/events/irq/enable", "0") catch {};
 }
 
+/// Final teardown (quarantine or pre-hazard exit): disable tracing and
+/// unregister every kprobe this tool may have installed so no BRK traps
+/// remain in hot kernel functions (prepare_creds / skb_rbtree_purge /
+/// __arm64_sys_getuid / do_filp_open / legacy helper probes).
+/// Best-effort; failures must never prevent quarantine.
+pub fn cleanupTrace() void {
+    _ = sys.writeFile(TR ++ "/tracing_on", "0") catch {};
+    _ = sys.writeFile(TR ++ "/events/irq/enable", "0") catch {};
+    for ([_][]const u8{ "cc", "sbr", "kf", "shr", "kfr", "pcr", "pco", "mb" }) |e| {
+        var buf: [64]u8 = undefined;
+        const line = std.fmt.bufPrint(&buf, "-:irq/{s}\n", .{e}) catch continue;
+        writeAppend(TR ++ "/kprobe_events", line) catch {};
+    }
+    _ = sys.writeFile(TR ++ "/buffer_size_kb", "1") catch {};
+    _ = sys.writeFile(TR ++ "/trace", "\n") catch {};
+}
+
 var g_trace_chunk: [1 << 16]u8 = undefined;
 var g_comm_buf: [32]u8 = undefined;
 

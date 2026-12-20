@@ -100,17 +100,18 @@ tools/
      `truesize=0x1000` → `cap_effective = 0x1ffffffffff`.
 4. **LKM**: `.symtab` undefined symbols of `/data/local/tmp/ksu.ko` are looked
    up in `kallsyms.bin` and rebound to `SHN_ABS` (`addr + slide`) → memfd →
-   `finit_module`; `EEXIST` counts as success (already live) and triggers a
-   best-effort `/data/local/tmp/ksufd.ko` load.  Works with any LKM whose
-   imported symbols exist in the target kernel.
+   `finit_module`; `EEXIST` counts as success (already live).  Works with any
+   LKM whose imported symbols exist in the target kernel.
 
 ## Failure semantics (important)
 
 - Once any attempt has morphed a listener (`hazard_retained`), the process owns
   descriptors referencing potentially freed kernel objects. Any fatal error
   enters **QUARANTINE**: pause forever, keep every fd open, set
-  `oom_score_adj=-1000`, stop tracing. **Never kill a quarantined process**
-  (closing its fds can double-free and panic); reboot to reset.
+  `oom_score_adj=-1000`, remove the tracefs kprobes and stop tracing, then
+  park in an untimed futex wait (no periodic wakeups). **Never kill a
+  quarantined process** (closing its fds can double-free and panic); reboot to
+  reset.
 - Fatal signals (`HUP/INT/QUIT/TERM/PIPE/USR1/USR2/ALRM`) are ignored from
   startup.
 - Gate misses before morph clean up and allow the next stage; an exhausted
@@ -120,8 +121,7 @@ tools/
 - Logging fsyncs every line and the `/data/local/tmp` directory at startup so
   the log survives an f2fs rollback after a panic.
 - `mb` branch is unit-tested but not exercised on device (no
-  `module_blacklist=` on the test device); `ksufd.ko` was absent and its
-  failure does not affect `su`.
+  `module_blacklist=` on the test device).
 
 ## Reference
 
