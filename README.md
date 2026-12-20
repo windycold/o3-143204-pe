@@ -92,16 +92,22 @@ tools/
    `slide = ops - anon_pipe_buf_ops` (must be 2 MiB aligned).
 3. **Final stages** (≤ 8 per phase; 1648 guard sockets, 4928 × 512 B UHID
    fake-skb spray):
-   - `enforce`: `__sock_wfree` at `selinux_state - 0x17c`, `truesize=1`
-     → `/sys/fs/selinux/enforce == 0`.
    - `mb` (only if `module_blacklist=` on cmdline): `sock_rfree` decrements
      the `module_blacklist` pointer value by `0x6b`.
    - `cap`: `sock_rfree` with `per_cpu_fw_alloc = cred + 0x40 - pcoff`,
      `truesize=0x1000` → `cap_effective = 0x1ffffffffff`.
+   - `enforce`: `__sock_wfree` at `selinux_state - 0x17c`, `truesize=1`
+     → `/sys/fs/selinux/enforce == 0`.  Runs **last**, immediately before the
+     LKM load (skipped if KernelSU is already live) to keep the globally
+     permissive window as short as possible.
 4. **LKM**: `.symtab` undefined symbols of `/data/local/tmp/ksu.ko` are looked
    up in `kallsyms.bin` and rebound to `SHN_ABS` (`addr + slide`) → memfd →
    `finit_module`; `EEXIST` counts as success (already live).  Works with any
-   LKM whose imported symbols exist in the target kernel.
+   LKM whose imported symbols exist in the target kernel.  Right after the
+   load attempt (success, `EEXIST`, or failure) `/sys/fs/selinux/enforce` is
+   restored/verified as `1` (KernelSU's init does this on success; the tool
+   also writes it via selinuxfs and logs `SELINUX_RESTORED`), so the device is
+   never left globally permissive.
 
 ## Failure semantics (important)
 
