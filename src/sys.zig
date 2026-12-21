@@ -19,11 +19,25 @@ pub fn open(path: [*:0]const u8, flags: O, mode: u32) SysError!i32 {
 }
 
 pub fn read(fd: i32, buf: []u8) SysError!usize {
-    return errno.check(linux.syscall3(.read, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len));
+    while (true) {
+        const r = linux.syscall3(.read, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len);
+        _ = errno.check(r) catch |err| {
+            if (err == error.Interrupted) continue;
+            return err;
+        };
+        return r;
+    }
 }
 
 pub fn write(fd: i32, buf: []const u8) SysError!usize {
-    return errno.check(linux.syscall3(.write, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len));
+    while (true) {
+        const r = linux.syscall3(.write, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len);
+        _ = errno.check(r) catch |err| {
+            if (err == error.Interrupted) continue;
+            return err;
+        };
+        return r;
+    }
 }
 
 pub fn writeAll(fd: i32, buf: []const u8) SysError!void {
@@ -46,7 +60,14 @@ pub fn exit(code: u32) noreturn {
 
 pub fn usleep(us: u64) void {
     var ts: linux.timespec = .{ .sec = @intCast(us / 1_000_000), .nsec = @intCast((us % 1_000_000) * 1000) };
-    _ = linux.syscall2(.nanosleep, @intFromPtr(&ts), 0);
+    while (true) {
+        const r = linux.syscall2(.nanosleep, @intFromPtr(&ts), 0);
+        _ = errno.check(r) catch |err| {
+            if (err == error.Interrupted) continue;
+            return;
+        };
+        return;
+    }
 }
 
 pub fn nowMs() i64 {
@@ -61,10 +82,17 @@ pub fn fork() SysError!i32 {
     return @intCast(try errno.check(r));
 }
 
-/// `wait4(pid, status, options, NULL)`.
+/// `wait4(pid, status, options, NULL)`; retries EINTR so parents don't
+/// mistake a transient interruption for the child's exit status.
 pub fn wait4(pid: i32, status: *i32, options: u32) SysError!i32 {
-    const r = try errno.check(linux.syscall4(.wait4, @as(u32, @bitCast(pid)), @intFromPtr(status), options, 0));
-    return @intCast(r);
+    while (true) {
+        const r = linux.syscall4(.wait4, @as(u32, @bitCast(pid)), @intFromPtr(status), options, 0);
+        _ = errno.check(r) catch |err| {
+            if (err == error.Interrupted) continue;
+            return err;
+        };
+        return @intCast(r);
+    }
 }
 
 pub fn pipe2(flags: u32) SysError![2]i32 {

@@ -2,8 +2,8 @@
 //!
 //! The kernel's own module loader would need a matching vermagic/CRC/signature
 //! and only resolves exported symbols.  Instead, every non-weak `SHN_UNDEF`
-//! symbol in the module's `.symtab` is looked up by name in the target
-//! compact target-kernel symbol map (`kallsyms.lookup`) and rebound to `SHN_ABS` with
+//! symbol in the module's `.symtab` is looked up by name in the compact
+//! target-kernel symbol map (`kallsyms.lookup`) and rebound to `SHN_ABS` with
 //! its runtime address (`link_addr + slide`).  The patched image is written
 //! to a memfd and loaded with `finit_module`.
 //!
@@ -90,6 +90,10 @@ fn machineName(machine: u16) []const u8 {
 /// Rewrite `.symtab` in place.  `buf` is the whole module image.
 /// Weak undefined symbols are left for the kernel; any strong missing symbol
 /// is an error (the module references a symbol absent from this kernel).
+fn fits(buf_len: usize, off: usize, size: usize) bool {
+    return off <= buf_len and size <= buf_len - off;
+}
+
 pub fn patchSyms(buf: []u8, slide: u64) !LoadStats {
     var st = LoadStats{};
     if (buf.len < 0x40 or buf[0] != 0x7f or buf[1] != 'E' or buf[2] != 'L' or buf[3] != 'F') {
@@ -108,9 +112,13 @@ pub fn patchSyms(buf: []u8, slide: u64) !LoadStats {
     const shentsize: usize = u16At(buf, EHDR_SHENTSIZE);
     const shnum: usize = u16At(buf, EHDR_SHNUM);
     const shstrndx: usize = u16At(buf, EHDR_SHSTRNDX);
-    // shnum and shentsize are u16, so the product cannot overflow usize.
-    if (shentsize < 0x40 or shoff + shnum * shentsize > buf.len) return error.InvalidElf;
-    const shstr_off: usize = @intCast(u64At(buf, shoff + shstrndx * shentsize + SH_OFFSET));
+    // Validate the section header table with subtraction-based bounds so a
+    // malformed module cannot wrap the addition and cause an OOB read in the
+    // post-hazard process (ReleaseSmall compiles without runtime checks).
+    if (shentsize < 0x40 or shnum == 0 or shstrndx >= shnum) return error.InvalidElf;
+    if (!fits(buf.len, shoff, shnum * shentsize)) return error.InvalidElf;
+    const shstr_entry = shoff + shstrndx * shentsize;
+    const shstr_off: usize = @intCast(u64At(buf, shstr_entry + SH_OFFSET));
     if (shstr_off >= buf.len) return error.InvalidElf;
 
     var symtab_off: usize = 0;
@@ -124,14 +132,14 @@ pub fn patchSyms(buf: []u8, slide: u64) !LoadStats {
             symtab_off = @intCast(u64At(buf, sh + SH_OFFSET));
             symtab_size = @intCast(u64At(buf, sh + SH_SIZE));
             const link = u32At(buf, sh + SH_LINK);
-            if (link < shnum) {
-                strtab_off = @intCast(u64At(buf, shoff + link * shentsize + SH_OFFSET));
-            }
+            if (link >= shnum) return error.InvalidElf;
+            const link_entry = shoff + link * shentsize;
+            strtab_off = @intCast(u64At(buf, link_entry + SH_OFFSET));
             break;
         }
     }
     if (symtab_off == 0 or symtab_size == 0) return error.InvalidElf;
-    if (symtab_off + symtab_size > buf.len or strtab_off >= buf.len) return error.InvalidElf;
+    if (!fits(buf.len, symtab_off, symtab_size) or strtab_off >= buf.len) return error.InvalidElf;
 
     var missing_names: [MAX_MISSING_LOGGED][]const u8 = @splat("");
     var off = symtab_off;

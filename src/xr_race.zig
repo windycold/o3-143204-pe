@@ -462,8 +462,8 @@ pub fn runDualRace(cfg: *const Config, filter: []const net.SockFilter, old_cpu: 
         return makeHazardResult(.ok, .{ .victim = vfd, .q = qfd }, ooo0);
     }
     log.eprint("[race] gate miss a={d} cand={} conn={} l_before_v={} v_done={} inflight={} inflight_sampled={} ooo0={d} v_err={s} q_err={s} ooaa={d} rmem={d} backlog={d} rmem_err={s} old_done={}\n", .{
-        ATTEMPT_NO, candidate, connected, q.l_before_v, q.v_done, q.peer_inflight_at_v, q.peer_inflight_sampled,
-        ooo0, errName(v.final_error), errName(q.final_error), ooo_after, rmem, backlog, errName(mem_err),
+        ATTEMPT_NO,                          candidate,              connected,              q.l_before_v, q.v_done, q.peer_inflight_at_v, q.peer_inflight_sampled,
+        ooo0,                                errName(v.final_error), errName(q.final_error), ooo_after,    rmem,     backlog,              errName(mem_err),
         @as(bool, s.load32(&old.done) != 0),
     });
     // The role switch left dangling state: keep all fds open and return a

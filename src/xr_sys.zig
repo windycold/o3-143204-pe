@@ -179,7 +179,7 @@ pub fn pollFd(fd: i32, events: i16, timeout_ms: i32) SysError!bool {
         .sec = @divTrunc(@as(i64, timeout_ms), 1000),
         .nsec = @mod(@as(i64, timeout_ms), 1000) * 1_000_000,
     };
-    const r = try errno.check(linux.syscall5(.ppoll, @intFromPtr(&pfd), 1, @intFromPtr(&ts), 0, 1));
+    const r = try errno.check(linux.syscall5(.ppoll, @intFromPtr(&pfd), 1, @intFromPtr(&ts), 0, 8));
     return r > 0;
 }
 
@@ -236,7 +236,10 @@ pub fn spawn(func: *const fn (usize) callconv(.c) u8, arg: usize) SysError!Threa
     ));
     const base: [*]u8 = @ptrFromInt(stack_addr);
     const ctid: *i32 = @ptrCast(@alignCast(base));
-    ctid.* = 0;
+    // Non-zero sentinel until the kernel stores the tid (CLONE_CHILD_SETTID)
+    // and later clears it on exit (CLONE_CHILD_CLEARTID); prevents join from
+    // treating an uninitialised 0 as "already exited".
+    ctid.* = 1;
     const r = linux.clone(func, stack_addr + THREAD_STACK, THREAD_FLAGS, arg, null, 0, ctid);
     const tid = errno.check(r) catch |err| {
         _ = linux.syscall2(.munmap, stack_addr, THREAD_STACK);
@@ -249,13 +252,17 @@ pub const JoinError = error{Timeout};
 
 /// Wait until the thread exits (its ctid word is cleared by the kernel on
 /// exit), then release its stack.  On timeout the stack is kept alive.
+/// FUTEX_WAIT must compare against the *current* ctid (the child tid while
+/// running); waiting on 0 returns EAGAIN immediately and used to make join
+/// give up after 200 syscalls while the thread was still running.
 pub fn join(t: Thread, timeout_ms: i64) JoinError!void {
-    var waited: i64 = 0;
     const w: *u32 = @ptrCast(@alignCast(t.ctid));
-    while (@atomicLoad(i32, t.ctid, .acquire) != 0) {
-        futexWait(w, 0);
-        waited += 10;
-        if (waited >= timeout_ms) return error.Timeout;
+    const deadline = nowMs() + timeout_ms;
+    while (true) {
+        const cur = @atomicLoad(i32, t.ctid, .acquire);
+        if (cur == 0) break;
+        if (nowMs() >= deadline) return error.Timeout;
+        futexWait(w, @intCast(cur));
     }
     _ = linux.syscall2(.munmap, @intFromPtr(t.stack), t.size);
 }

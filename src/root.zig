@@ -85,10 +85,8 @@ fn exitClean(code: u32) noreturn {
 /// never left globally permissive (a conspicuous and insecure side effect).
 fn restoreEnforce(changed: bool) void {
     if (!changed) return;
-    if (root.readEnforce() catch true) {
-        log.print("[+] SELINUX_RESTORED enforce=1\n", .{});
-        return;
-    }
+    // Always attempt the restore write: a failed read must not be mistaken
+    // for "already enforcing" and leave SELinux globally permissive.
     sys.writeFile("/sys/fs/selinux/enforce", "1") catch |err| {
         log.eprint("[!] selinux enforce restore write failed err={s}\n", .{@errorName(err)});
     };
@@ -258,7 +256,7 @@ pub fn main() void {
     if (!runPhase(.{ .mode = .cap, .bias = 1024, .mb_target = 0 }, cpus, filter, slide, cred)) {
         quarantine(false, "cap stages exhausted");
     }
-    log.print("[+] CAPEFF_FULL uid={d}\n", .{ s.getuid() });
+    log.print("[+] CAPEFF_FULL uid={d}\n", .{s.getuid()});
     if (stop == .cap) quarantine(true, "stop_after_cap");
 
     // ---- phase 3: SELinux permissive, only for the LKM load ---------------

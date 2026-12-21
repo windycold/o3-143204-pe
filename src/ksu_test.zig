@@ -111,3 +111,16 @@ test "patchSyms rejects a module for another architecture" {
     f.buf[0x13] = 0;
     try std.testing.expectError(error.WrongArch, ksu.patchSyms(&f.buf, 0));
 }
+
+test "patchSyms rejects malformed section headers without OOB access" {
+    var f = makeFixture();
+    // overflowing shoff + shnum*shentsize must not pass the bounds check
+    w64(&f.buf, 0x28, 0xfffffffffffffff0);
+    try std.testing.expectError(error.InvalidElf, ksu.patchSyms(&f.buf, 0));
+    f = makeFixture();
+    w16(&f.buf, 0x3e, 0xffff); // e_shstrndx outside table
+    try std.testing.expectError(error.InvalidElf, ksu.patchSyms(&f.buf, 0));
+    f = makeFixture();
+    w64(&f.buf, 512 + 64 + 0x18, 0xffffffffffffffff); // .symtab sh_offset
+    try std.testing.expectError(error.InvalidElf, ksu.patchSyms(&f.buf, 0));
+}

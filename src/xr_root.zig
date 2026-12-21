@@ -67,16 +67,29 @@ fn callGetuid() void {
     _ = s.getuid();
 }
 
+/// Disable and delete one irq-group kprobe.  Per-event enable must be cleared
+/// before deletion, otherwise the kernel rejects the removal with -EBUSY and
+/// stale probes keep firing after a failed upgrade/retry.
+fn removeIrqProbe(e: []const u8) void {
+    var pbuf: [96]u8 = undefined;
+    if (std.fmt.bufPrint(pbuf[0 .. pbuf.len - 1], TR ++ "/events/irq/{s}/enable", .{e})) |p| {
+        pbuf[p.len] = 0;
+        _ = sys.writeFile(@ptrCast(&pbuf), "0") catch {};
+    } else |_| {}
+    var buf: [64]u8 = undefined;
+    if (std.fmt.bufPrint(&buf, "-:irq/{s}\n", .{e})) |line| {
+        writeAppend(TR ++ "/kprobe_events", line) catch {};
+    } else |_| {}
+}
+
 /// Install the kprobe events used by the chain and switch tracing on.
 pub fn setupTrace() !void {
     _ = sys.writeFile(TR ++ "/tracing_on", "0") catch {};
     _ = sys.writeFile(TR ++ "/events/irq/enable", "0") catch {};
     const kp = TR ++ "/kprobe_events";
-    // idempotent cleanup of leftovers
+    // idempotent cleanup of leftovers (including probes from older builds)
     for ([_][]const u8{ "cc", "sbr", "kf", "shr", "kfr", "pcr", "pco", "mb" }) |e| {
-        var buf: [64]u8 = undefined;
-        const line = std.fmt.bufPrint(&buf, "-:irq/{s}\n", .{e}) catch continue;
-        writeAppend(kp, line) catch {};
+        removeIrqProbe(e);
     }
     // Only the three probes the chain actually reads are installed:
     // sbr (rb-node for the fake skb layout), pcr (cred pointer) and pco
@@ -138,16 +151,7 @@ pub fn cleanupTrace() void {
     _ = sys.writeFile(TR ++ "/tracing_on", "0") catch {};
     _ = sys.writeFile(TR ++ "/events/irq/enable", "0") catch {};
     for ([_][]const u8{ "cc", "sbr", "kf", "shr", "kfr", "pcr", "pco", "mb" }) |e| {
-        // Also disable each event individually: setup may have enabled events
-        // through per-event files, and deleting an enabled probe fails EBUSY.
-        var pbuf: [96]u8 = undefined;
-        if (std.fmt.bufPrint(pbuf[0 .. pbuf.len - 1], TR ++ "/events/irq/{s}/enable", .{e})) |p| {
-            pbuf[p.len] = 0;
-            _ = sys.writeFile(@ptrCast(&pbuf), "0") catch {};
-        } else |_| {}
-        var buf: [64]u8 = undefined;
-        const line = std.fmt.bufPrint(&buf, "-:irq/{s}\n", .{e}) catch continue;
-        writeAppend(TR ++ "/kprobe_events", line) catch {};
+        removeIrqProbe(e);
     }
     _ = sys.writeFile(TR ++ "/buffer_size_kb", "1") catch {};
     _ = sys.writeFile(TR ++ "/trace", "\n") catch {};
