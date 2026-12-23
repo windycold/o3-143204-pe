@@ -52,15 +52,20 @@ fn parseStop() Stop {
     if (std.mem.eql(u8, arg, "cap")) return .cap;
     if (std.mem.eql(u8, arg, "help") or std.mem.eql(u8, arg, "-h") or std.mem.eql(u8, arg, "--help")) {
         log.print("usage: o3pe [leak|enforce|cap]\n", .{});
+        log.event("kind=result status=fail reason=usage", .{});
+        log.event("kind=exit code=0", .{});
         sys.exit(0);
     }
     log.eprint("usage: o3pe [leak|enforce|cap]\n", .{});
+    log.event("kind=result status=fail reason=bad_arguments", .{});
+    log.event("kind=exit code=2", .{});
     sys.exit(2);
 }
 
 /// Quarantine: keep the process (and all its hazardous fds) alive forever.
 /// Must never be replaced by exit while dangling kernel objects exist.
 fn quarantine(success: bool, msg: []const u8) noreturn {
+    log.event("kind=result status={s} reason={s}", .{ if (success) "ok" else "fail", msg });
     log.print("QUARANTINE success={d} reason={s}\n", .{ @intFromBool(success), msg });
     _ = sys.writeFile("/proc/self/oom_score_adj", "-1000") catch {};
     // Remove probes / disable tracing for good, then sleep with no timer:
@@ -74,6 +79,8 @@ fn quarantine(success: bool, msg: []const u8) noreturn {
 /// Pre-hazard exit: remove tracefs probes / stop tracing first so a failed
 /// run never leaves kprobes armed or the irq trace group flooding.
 fn exitClean(code: u32) noreturn {
+    log.event("kind=result status={s} reason=exit_{d}", .{ if (code == 0) "ok" else "fail", code });
+    log.event("kind=exit code={d}", .{code});
     root.cleanupTrace();
     sys.exit(code);
 }
@@ -155,6 +162,7 @@ fn runPhase(ph: Phase, cpus: [4]u32, filter: []const net.SockFilter, slide: u64,
 }
 
 pub fn main() void {
+    log.event("kind=start profile=143204", .{});
     s.ignoreFatalSignals();
     s.deadline_ms = s.nowMs() + 280_000;
     s.initFastClock();
@@ -215,6 +223,7 @@ pub fn main() void {
         exitClean(1);
     };
 
+    log.event("kind=phase name=leak", .{});
     var slide: u64 = 0;
     var got = false;
     var stage: u32 = 0;
@@ -234,6 +243,7 @@ pub fn main() void {
         exitClean(1);
     }
     log.print("[+] P2_SLIDE slide={x}\n", .{slide});
+    log.event("kind=phase name=leak_ok slide={x}", .{slide});
     if (stop == .leak) quarantine(true, "stop_after_leak");
 
     // ---- phase 1: clear module_blacklist if present ----------------------
@@ -252,6 +262,7 @@ pub fn main() void {
     }
 
     // ---- phase 2: cap_effective --------------------------------------------
+    log.event("kind=phase name=cap", .{});
     log.print("[*] phase cap\n", .{});
     if (!runPhase(.{ .mode = .cap, .bias = 1024, .mb_target = 0 }, cpus, filter, slide, cred)) {
         quarantine(false, "cap stages exhausted");
@@ -289,6 +300,7 @@ pub fn main() void {
     // for a compatible kernel works, because symbols are resolved by name
     // against the embedded curated target-kernel symbol table (see ksu.zig;
     // regenerate with tools/gen_kallsyms.py --ko <module.ko> for another LKM).
+    log.event("kind=phase name=module", .{});
     var ksu_ok = false;
     var ksu_live = ksu.moduleLive();
     if (ksu.loadFile(KSU_KO, slide, "allow_shell=1")) |st| {

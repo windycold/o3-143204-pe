@@ -205,5 +205,21 @@ zig build test && zig build -Drelease=true
 
 ## Reference
 
-- Upstream: <https://github.com/ChaYeWuu/XRING-CVE-2026-143204> 
+- Upstream: <https://github.com/ChaYeWuu/XRING-CVE-2026-143204>
 
+## Machine-readable events
+
+Both builds print a small append-only event protocol on their log stream that a launcher app
+can parse. Each event is a single line starting with `O3PE_EVT v=1 ` followed by
+space-separated `key=value` fields (`reason=` is always last and takes the rest of the line):
+
+```
+O3PE_EVT v=1 kind=start profile=143204|143466 [mode=full|check]
+O3PE_EVT v=1 kind=phase name=<phase> [slide=<hex>]
+O3PE_EVT v=1 kind=result status=ok|fail reason=<text>
+O3PE_EVT v=1 kind=exit code=<n>
+```
+
+`kind=result` is the terminal verdict; the worker stays resident by design after it arrives,
+so consumers must not wait for process exit. `kind=exit` is emitted only on clean early exits.
+143466 logs to stderr; 143204 logs to stdout; merge both streams.

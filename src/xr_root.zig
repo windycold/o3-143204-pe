@@ -244,7 +244,11 @@ pub fn ownCredSetup() !u64 {
         // pipe while the child is still exploiting, truncating the log right
         // after the first leak attempt.  The parent holds no hazard fds.
         var wst: i32 = 0;
-        _ = sys.wait4(pid, &wst, 0) catch sys.exit(1);
+        _ = sys.wait4(pid, &wst, 0) catch {
+            log.event("kind=result status=fail reason=parent_wait_failed", .{});
+            log.event("kind=exit code=1", .{});
+            sys.exit(1);
+        };
         const code: u32 = if ((wst & 0x7f) != 0) 1 else @intCast((wst >> 8) & 0xff);
         sys.exit(code);
     }
