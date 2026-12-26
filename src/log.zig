@@ -10,7 +10,7 @@ fn emit(fd: i32, comptime fmt: []const u8, args: anytype) void {
     // Flush redirected log files immediately: f2fs recovers to its last
     // checkpoint after a panic, so un-fsynced lines (including the ones right
     // before a crash) would otherwise be lost.  Harmless on a pipe/tty.
-    _ = std.os.linux.syscall1(.fsync, @as(u32, @bitCast(fd)));
+    _ = std.os.linux.fsync(fd);
 }
 
 /// Unconditional stdout line.

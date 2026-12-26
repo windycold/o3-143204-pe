@@ -1,5 +1,8 @@
 //! Minimal Linux aarch64 syscall layer (no libc).
 //!
+//! Built on `std.os.linux` / `std.posix` wrappers; a raw syscall is kept only
+//! for operations the standard library does not wrap (finit_module, stat).
+//!
 //! Fallible wrappers return `SysError!T`; optional values are `?T` at the
 //! call sites.  Size / optional outputs are returned, not passed via pointers.
 
@@ -13,30 +16,37 @@ pub const AT_FDCWD: i32 = -100;
 pub const O = linux.O;
 pub const O_RDONLY: O = .{ .ACCMODE = .RDONLY };
 
+fn check(r: usize) SysError!usize {
+    const e = linux.errno(r);
+    if (e == .SUCCESS) return r;
+    return errno.fromErrno(@intFromEnum(e));
+}
+
 pub fn open(path: [*:0]const u8, flags: O, mode: u32) SysError!i32 {
-    const r = linux.syscall4(.openat, @as(u32, @bitCast(AT_FDCWD)), @intFromPtr(path), @as(u32, @bitCast(flags)), mode);
-    return @intCast(try errno.check(r));
+    return @intCast(try check(linux.openat(AT_FDCWD, path, flags, mode)));
 }
 
 pub fn read(fd: i32, buf: []u8) SysError!usize {
     while (true) {
-        const r = linux.syscall3(.read, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len);
-        _ = errno.check(r) catch |err| {
-            if (err == error.Interrupted) continue;
-            return err;
-        };
-        return r;
+        const r = linux.read(fd, buf.ptr, buf.len);
+        const e = linux.errno(r);
+        switch (e) {
+            .SUCCESS => return r,
+            .INTR => continue,
+            else => return errno.fromErrno(@intFromEnum(e)),
+        }
     }
 }
 
 pub fn write(fd: i32, buf: []const u8) SysError!usize {
     while (true) {
-        const r = linux.syscall3(.write, @as(u32, @bitCast(fd)), @intFromPtr(buf.ptr), buf.len);
-        _ = errno.check(r) catch |err| {
-            if (err == error.Interrupted) continue;
-            return err;
-        };
-        return r;
+        const r = linux.write(fd, buf.ptr, buf.len);
+        const e = linux.errno(r);
+        switch (e) {
+            .SUCCESS => return r,
+            .INTR => continue,
+            else => return errno.fromErrno(@intFromEnum(e)),
+        }
     }
 }
 
@@ -50,68 +60,73 @@ pub fn writeAll(fd: i32, buf: []const u8) SysError!void {
 }
 
 pub fn close(fd: i32) void {
-    _ = linux.syscall1(.close, @as(u32, @bitCast(fd)));
+    _ = linux.close(fd);
 }
 
 pub fn exit(code: u32) noreturn {
-    _ = linux.syscall1(.exit_group, code);
-    unreachable;
+    linux.exit_group(@intCast(code));
 }
 
 pub fn usleep(us: u64) void {
-    var ts: linux.timespec = .{ .sec = @intCast(us / 1_000_000), .nsec = @intCast((us % 1_000_000) * 1000) };
+    var ts = linux.timespec{
+        .sec = @intCast(us / 1_000_000),
+        .nsec = @intCast((us % 1_000_000) * 1000),
+    };
     while (true) {
-        const r = linux.syscall2(.nanosleep, @intFromPtr(&ts), 0);
-        _ = errno.check(r) catch |err| {
-            if (err == error.Interrupted) continue;
-            return;
-        };
-        return;
+        const r = linux.nanosleep(&ts, null);
+        const e = linux.errno(r);
+        switch (e) {
+            .SUCCESS => return,
+            .INTR => continue,
+            else => return,
+        }
     }
 }
 
 pub fn nowMs() i64 {
     var ts: linux.timespec = undefined;
-    _ = linux.syscall2(.clock_gettime, 1, @intFromPtr(&ts)); // CLOCK_MONOTONIC
+    _ = linux.clock_gettime(.MONOTONIC, &ts);
     return @as(i64, ts.sec) * 1000 + @divTrunc(@as(i64, ts.nsec), 1_000_000);
 }
 
 pub fn fork() SysError!i32 {
-    // aarch64 has no fork(2): clone(SIGCHLD, NULL, NULL, NULL, 0)
-    const r = linux.syscall5(.clone, 17, 0, 0, 0, 0);
-    return @intCast(try errno.check(r));
+    // aarch64 has no fork(2); std wraps it as clone(SIGCHLD, NULL, 0, 0, 0).
+    return @intCast(try check(linux.fork()));
 }
 
 /// `wait4(pid, status, options, NULL)`; retries EINTR so parents don't
 /// mistake a transient interruption for the child's exit status.
 pub fn wait4(pid: i32, status: *i32, options: u32) SysError!i32 {
     while (true) {
-        const r = linux.syscall4(.wait4, @as(u32, @bitCast(pid)), @intFromPtr(status), options, 0);
-        _ = errno.check(r) catch |err| {
-            if (err == error.Interrupted) continue;
-            return err;
-        };
-        return @intCast(r);
+        const r = linux.wait4(pid, status, options, null);
+        const e = linux.errno(r);
+        switch (e) {
+            .SUCCESS => return @intCast(r),
+            .INTR => continue,
+            else => return errno.fromErrno(@intFromEnum(e)),
+        }
     }
 }
 
 pub fn pipe2(flags: u32) SysError![2]i32 {
     var fds: [2]i32 = undefined;
-    _ = try errno.check(linux.syscall2(.pipe2, @intFromPtr(&fds), flags));
+    _ = try check(linux.pipe2(&fds, @bitCast(flags)));
     return fds;
 }
 
 pub fn memfdCreate(name: [*:0]const u8, flags: u32) SysError!i32 {
-    return @intCast(try errno.check(linux.syscall2(.memfd_create, @intFromPtr(name), flags)));
+    return @intCast(try check(linux.memfd_create(name, flags)));
 }
 
 pub fn finitModule(fd: i32, params: [*:0]const u8, flags: u32) SysError!void {
+    // std.os.linux has no finit_module wrapper; raw syscall is required.
     _ = try errno.check(linux.syscall3(.finit_module, @as(u32, @bitCast(fd)), @intFromPtr(params), flags));
 }
 
-/// newfstatat, returning the file size.
+/// newfstatat, returning the file size.  std has no stat wrapper on this
+/// target, so this is one of the few direct syscalls.
 pub fn fileSize(path: [*:0]const u8) SysError!u64 {
-    var st: [256]u8 = undefined;
+    var st: [256]u8 align(8) = undefined;
     const r = linux.syscall4(.newfstatat, @as(u32, @bitCast(AT_FDCWD)), @intFromPtr(path), @intFromPtr(&st), 0);
     _ = try errno.check(r);
     // arm64 (asm-generic/stat.h): st_dev 0, st_ino 8, st_mode 16, st_nlink 20,
@@ -147,32 +162,30 @@ pub fn writeFile(path: [*:0]const u8, s: []const u8) SysError!void {
 pub fn fsyncPath(path: [*:0]const u8) void {
     const fd = open(path, O_RDONLY, 0) catch return;
     defer close(fd);
-    _ = linux.syscall1(.fsync, @as(u32, @bitCast(fd)));
+    _ = linux.fsync(fd);
 }
 
 pub fn mmapAnon(size: usize) SysError![*]u8 {
-    // PROT_READ|PROT_WRITE, MAP_PRIVATE(0x02)|MAP_ANONYMOUS(0x20)
-    const r = linux.syscall6(.mmap, 0, size, 3, 0x22, @as(u32, @bitCast(@as(i32, -1))), 0);
-    return @ptrFromInt(try errno.check(r));
+    const r = try check(linux.mmap(
+        null,
+        size,
+        .{ .READ = true, .WRITE = true },
+        .{ .TYPE = .PRIVATE, .ANONYMOUS = true },
+        -1,
+        0,
+    ));
+    return @ptrFromInt(r);
 }
 
 pub fn munmap(ptr: [*]u8, size: usize) void {
-    _ = linux.syscall2(.munmap, @intFromPtr(ptr), size);
+    const aligned: [*]align(std.heap.page_size_min) u8 = @alignCast(ptr);
+    std.posix.munmap(aligned[0..size]);
 }
 
-pub const Utsname = extern struct {
-    sysname: [65]u8,
-    nodename: [65]u8,
-    release: [65]u8,
-    version: [65]u8,
-    machine: [65]u8,
-    domainname: [65]u8,
-};
+pub const Utsname = std.posix.utsname;
 
 pub fn uname() Utsname {
-    var u: Utsname = undefined;
-    _ = linux.syscall1(.uname, @intFromPtr(&u));
-    return u;
+    return std.posix.uname();
 }
 
 /// Release string from uname(2) as a slice (NUL trimmed).
